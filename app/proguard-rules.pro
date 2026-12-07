@@ -1,0 +1,4 @@
+-keep class org.osmdroid.** { *; }
+-dontwarn org.osmdroid.**
+-dontwarn org.apache.commons.lang3.**
+-dontwarn javax.annotation.**

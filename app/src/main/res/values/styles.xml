@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Kinetik" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/oled_void</item>
+        <item name="android:colorBackground">@color/oled_void</item>
+        <item name="android:statusBarColor">@color/oled_void</item>
+        <item name="android:navigationBarColor">@color/oled_void</item>
+        <item name="colorPrimary">@color/accent_gold</item>
+        <item name="colorPrimaryDark">@color/oled_void</item>
+        <item name="colorAccent">@color/accent_gold</item>
+        <item name="android:textColorPrimary">@color/ink_primary</item>
+        <item name="android:textColorSecondary">@color/ink_secondary</item>
+        <item name="alertDialogTheme">@style/Theme.Kinetik.Dialog</item>
+    </style>
+
+    <style name="Theme.Kinetik.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="colorAccent">@color/accent_gold</item>
+        <item name="android:textColorPrimary">@color/ink_primary</item>
+        <item name="android:textColorSecondary">@color/ink_secondary</item>
+    </style>
+
+    <style name="CockpitLabel">
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/ink_secondary</item>
+    </style>
+
+    <style name="CockpitMetricValue">
+        <item name="android:textSize">18sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/ink_primary</item>
+    </style>
+</resources>

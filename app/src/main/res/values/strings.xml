@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kinetik</string>
+
+    <!-- Status & GPS -->
+    <string name="status_ready">READY</string>
+    <string name="status_recording">RECORDING</string>
+    <string name="status_paused">PAUSED</string>
+    <string name="gps_searching">GPS ○ SEARCH</string>
+    <string name="gps_locked">GPS ● %dm</string>
+    <string name="gps_locked_fused">FUSED ● %dm</string>
+    <string name="gps_locked_net">NET ● %dm</string>
+    <string name="gps_disabled">GPS OFF</string>
+
+    <!-- Top bar & Modes -->
+    <string name="menu_cd">Menu</string>
+    <string name="back_cd">Back</string>
+    <string name="recenter_cd">Center on GPS</string>
+    <string name="mode_active">ACTIVE</string>
+    <string name="mode_background">BACKGROUND</string>
+    <string name="mode_active_desc">Active Mode: Live 7-segment speedometer, telemetry strip and optional map.</string>
+    <string name="mode_background_desc">Background Mode: Distraction-free full map only, zero on-screen gauges.</string>
+    <string name="toggle_map">MAP</string>
+    <string name="toggle_mount">MOUNT</string>
+    <string name="mount_exit_hint">MOUNT MODE · TAP TO EXIT</string>
+
+    <!-- Telemetry Labels -->
+    <string name="unit_kmh">km/h</string>
+    <string name="label_distance">DISTANCE</string>
+    <string name="label_duration">TIME</string>
+    <string name="label_avg_speed">AVG</string>
+    <string name="label_max_speed">MAX</string>
+
+    <!-- Action Buttons -->
+    <string name="btn_last_trip">LAST TRIP</string>
+    <string name="btn_start">START</string>
+    <string name="btn_pause">PAUSE</string>
+    <string name="btn_resume">RESUME</string>
+    <string name="btn_stop">STOP</string>
+    <string name="btn_show_speeds">SHOW SPEEDS</string>
+    <string name="btn_hide_speeds">HIDE SPEEDS</string>
+    <string name="btn_save_flight_report">SAVE FLIGHT REPORT</string>
+    <string name="btn_saved_flight_report">✓ FLIGHT REPORT</string>
+    <string name="btn_delete">DELETE</string>
+    <string name="btn_fix_route">FIX ROUTE (%d GAPS) · OSRM</string>
+    <string name="btn_fixing_route">RECONSTRUCTING ROUTE…</string>
+    <string name="route_fixed_msg">Reconstructed %d signal gap(s) on road</string>
+    <string name="route_fix_failed_msg">Could not reconstruct route. Check internet connection.</string>
+
+    <!-- Drawer Sections -->
+    <string name="section_usage_mode">USAGE MODE</string>
+    <string name="section_map_style">MAP STYLE</string>
+    <string name="map_osm_dark">OSM DARK</string>
+    <string name="map_osm_light">OSM LIGHT</string>
+    <string name="map_open_topo">TOPO</string>
+    <string name="map_free_caption">OpenStreetMap · 100% Free / No API Key</string>
+    <string name="section_calibration">SPEED &amp; GPS CALIBRATION</string>
+    <string name="calibration_summary">Factor: %1$.2fx (%2$+d%%) · Threshold: %3$.1f km/h</string>
+    <string name="btn_open_calibration">CALIBRATE</string>
+    <string name="setting_smoothing_profile">Speed Response Profile</string>
+    <string name="smooth_fast">FAST</string>
+    <string name="smooth_balanced">BALANCED</string>
+    <string name="smooth_smooth">SMOOTH</string>
+    <string name="section_recent_trips">RECENT TRIPS (AUTO-3)</string>
+    <string name="section_flight_reports">FLIGHT REPORTS</string>
+    <string name="section_settings">SETTINGS</string>
+    <string name="empty_recent">No recent trips yet.</string>
+    <string name="empty_saved">No saved Flight Reports.</string>
+    <string name="storage_kb">%d KB</string>
+
+    <!-- Calibration Dialog -->
+    <string name="calib_title">Speed &amp; GPS Calibration</string>
+    <string name="calib_stationary_title">1. Stationary GPS Drift Calibration (5s)</string>
+    <string name="calib_stationary_idle">Keep device still outdoors and start</string>
+    <string name="calib_stationary_running">Calibrating… %1$ds · %2$d fixes · ±%3$dm · drift %4$.1f km/h</string>
+    <string name="calib_stationary_done">Done: Threshold set to %1$.1f km/h (max drift %2$.1f km/h)</string>
+    <string name="calib_stationary_no_fix">Need at least 2 GPS fixes. Check outdoor GPS signal.</string>
+    <string name="calib_btn_start_stationary">START STATIONARY CALIBRATION</string>
+    <string name="calib_factor_title">2. Speed Calibration Multiplier</string>
+    <string name="calib_factor_value">%1$.2fx (%2$+d%%)</string>
+    <string name="calib_deadzone_title">3. Stationary Deadzone Threshold</string>
+    <string name="calib_btn_reset">RESET</string>
+    <string name="calib_btn_ok">DONE</string>
+
+    <!-- Settings -->
+    <string name="setting_language">Language</string>
+    <string name="lang_tr">Türkçe</string>
+    <string name="lang_en">English</string>
+    <string name="setting_segment_mode">Speed Zone Mode</string>
+    <string name="mode_5_zones">5 Zones</string>
+    <string name="mode_2km">2 km</string>
+    <string name="mode_1km">1 km</string>
+    <string name="setting_auto_pause">Auto-Pause (exclude stops)</string>
+    <string name="setting_keep_screen_on">Keep screen on in Mount mode</string>
+    <string name="setting_map_cache">Map Tile Cache</string>
+    <string name="cache_usage">%.1f MB / 25 MB</string>
+    <string name="btn_clear_cache">CLEAR</string>
+    <string name="cache_cleared">Map cache cleared</string>
+
+    <!-- Battery & Updates -->
+    <string name="setting_battery_opt">Background Battery Protection</string>
+    <string name="battery_unrestricted">UNRESTRICTED (PROTECTED)</string>
+    <string name="battery_restricted">RESTRICTED (MAY SLEEP)</string>
+    <string name="btn_battery_fix">ALLOW</string>
+    <string name="battery_prompt_title">Protect Background GPS</string>
+    <string name="battery_prompt_msg">Battery optimization is active for Kinetik. On long bus or bike rides, Android may pause GPS when the screen turns off. Set battery usage to Unrestricted?</string>
+    <string name="battery_prompt_allow">Allow Unrestricted</string>
+    <string name="battery_prompt_later">Later</string>
+
+    <string name="section_app_updates">APP &amp; UPDATES</string>
+    <string name="version_badge">v%1$s (%2$d)</string>
+    <string name="current_version_label">Installed version: v%1$s (%2$d)</string>
+    <string name="btn_update_drive">UPDATE</string>
+    <string name="btn_open_drive">DRIVE</string>
+    <string name="update_checking">Checking Google Drive for updates…</string>
+    <string name="update_downloading">Downloading update from Drive… %d%%</string>
+    <string name="update_downloading_indeterminate">Downloading APK from Google Drive…</string>
+    <string name="update_up_to_date_title">Already Up to Date</string>
+    <string name="update_up_to_date_msg">Installed: v%1$s (%2$d)\nDrive: v%3$s (%4$d)</string>
+    <string name="update_reinstall">Reinstall Anyway</string>
+    <string name="update_failed_msg">Update failed: %s</string>
+    <string name="update_install_perm_msg">Please allow installing apps from this source, then return to Kinetik.</string>
+    <string name="update_no_drive_app">No browser or Drive app available to open link.</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">Trip Recording</string>
+    <string name="notif_title_recording">Recording Active</string>
+    <string name="notif_title_paused">Recording Paused</string>
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_stop">Stop</string>
+
+    <!-- Dialogs & Feedback -->
+    <string name="default_trip_title">Trip %s</string>
+    <string name="no_trips_yet">No recorded trips yet.</string>
+    <string name="trip_saved_msg">Trip saved</string>
+    <string name="trip_too_short_msg">Trip too short to save</string>
+    <string name="flight_report_saved">Saved to Flight Reports</string>
+    <string name="flight_report_removed">Removed from Flight Reports</string>
+    <string name="confirm_delete_title">Delete Trip?</string>
+    <string name="confirm_delete_msg">This trip will be permanently deleted from internal storage.</string>
+    <string name="confirm_stop_title">Finish Trip?</string>
+    <string name="confirm_stop_msg">Stop GPS recording and save this trip?</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="rename_flight_report">Flight Report Title</string>
+    <string name="save">Save</string>
+
+    <!-- Permissions -->
+    <string name="perm_location_needed">Precise GPS permission is required to measure speed and record routes.</string>
+    <string name="perm_gps_disabled_hint">Please enable GPS / Location on your device.</string>
+</resources>

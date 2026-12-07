@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kinetik</string>
+
+    <!-- Durum & GPS -->
+    <string name="status_ready">HAZIR</string>
+    <string name="status_recording">KAYIT AÇIK</string>
+    <string name="status_paused">DURAKLATILDI</string>
+    <string name="gps_searching">GPS ○ ARIYOR</string>
+    <string name="gps_locked">GPS ● %dm</string>
+    <string name="gps_locked_fused">FUSED ● %dm</string>
+    <string name="gps_locked_net">AĞ ● %dm</string>
+    <string name="gps_disabled">GPS KAPALI</string>
+
+    <!-- Üst Bar & Modlar -->
+    <string name="menu_cd">Menü</string>
+    <string name="back_cd">Geri</string>
+    <string name="recenter_cd">GPS Konumuna Odaklan</string>
+    <string name="mode_active">AKTİF</string>
+    <string name="mode_background">ARKA PLAN</string>
+    <string name="mode_active_desc">Aktif Mod: Ekranda canlı 7-segment hız göstergesi, telemetri ve isteğe bağlı harita.</string>
+    <string name="mode_background_desc">Arka Plan Modu: Ekranda gösterge yok, yalnızca tam ekran harita.</string>
+    <string name="toggle_map">HARİTA</string>
+    <string name="toggle_mount">GİDON</string>
+    <string name="mount_exit_hint">GİDON MODU · ÇIKMAK İÇİN DOKUN</string>
+
+    <!-- Telemetri Etiketleri -->
+    <string name="unit_kmh">km/h</string>
+    <string name="label_distance">MESAFE</string>
+    <string name="label_duration">SÜRE</string>
+    <string name="label_avg_speed">ORT</string>
+    <string name="label_max_speed">MAX</string>
+
+    <!-- Aksiyon Butonları -->
+    <string name="btn_last_trip">SON YOLCULUK</string>
+    <string name="btn_start">BAŞLAT</string>
+    <string name="btn_pause">DURAKLAT</string>
+    <string name="btn_resume">DEVAM ET</string>
+    <string name="btn_stop">BİTİR</string>
+    <string name="btn_show_speeds">HIZLARI GÖSTER</string>
+    <string name="btn_hide_speeds">HIZLARI GİZLE</string>
+    <string name="btn_save_flight_report">FLIGHT REPORT KAYDET</string>
+    <string name="btn_saved_flight_report">✓ FLIGHT REPORT</string>
+    <string name="btn_delete">SİL</string>
+    <string name="btn_fix_route">ROTA TAMAMLA (%d BOŞLUK) · OSRM</string>
+    <string name="btn_fixing_route">ROTA YOLA OTURTULUYOR…</string>
+    <string name="route_fixed_msg">%d sinyal boşluğu yola oturtuldu</string>
+    <string name="route_fix_failed_msg">Rota tamamlanamadı. İnternet bağlantınızı kontrol edin.</string>
+
+    <!-- Menü Bölümleri -->
+    <string name="section_usage_mode">KULLANIM MODU</string>
+    <string name="section_map_style">HARİTA STİLİ</string>
+    <string name="map_osm_dark">OSM KOYU</string>
+    <string name="map_osm_light">OSM AÇIK</string>
+    <string name="map_open_topo">TOPO</string>
+    <string name="map_free_caption">OpenStreetMap · Ücretsiz / API Key Yok</string>
+    <string name="section_calibration">HIZ &amp; GPS KALİBRASYONU</string>
+    <string name="calibration_summary">Katsayı: %1$.2fx (%2$+d%%) · Eşik: %3$.1f km/h</string>
+    <string name="btn_open_calibration">KALİBRE ET</string>
+    <string name="setting_smoothing_profile">Anlık Hız Tepki Profili</string>
+    <string name="smooth_fast">HIZLI</string>
+    <string name="smooth_balanced">DENGELİ</string>
+    <string name="smooth_smooth">AKICI</string>
+    <string name="section_recent_trips">SON 3 YOLCULUK</string>
+    <string name="section_flight_reports">FLIGHT REPORTS</string>
+    <string name="section_settings">GENEL AYARLAR</string>
+    <string name="empty_recent">Henüz son yolculuk yok.</string>
+    <string name="empty_saved">Kayıtlı Flight Report yok.</string>
+    <string name="storage_kb">%d KB</string>
+
+    <!-- Kalibrasyon Diyaloğu -->
+    <string name="calib_title">Hız &amp; GPS Kalibrasyonu</string>
+    <string name="calib_stationary_title">1. Durgun GPS Sapma Kalibrasyonu (5 sn)</string>
+    <string name="calib_stationary_idle">Telefonu sabit tutun ve başlatın</string>
+    <string name="calib_stationary_running">Kalibre ediliyor… %1$d sn · %2$d ölçüm · ±%3$dm · sapma %4$.1f km/h</string>
+    <string name="calib_stationary_done">Tamamlandı: Eşik %1$.1f km/h (maks sapma %2$.1f km/h)</string>
+    <string name="calib_stationary_no_fix">En az 2 GPS ölçümü gerekli. Açık alanda tekrar deneyin.</string>
+    <string name="calib_btn_start_stationary">DURGUN KALİBRASYONU BAŞLAT</string>
+    <string name="calib_factor_title">2. Hız Katsayısı (Ölçek)</string>
+    <string name="calib_factor_value">%1$.2fx (%2$+d%%)</string>
+    <string name="calib_deadzone_title">3. Durgunluk Eşiği Hızlı Seçim</string>
+    <string name="calib_btn_reset">SIFIRLA</string>
+    <string name="calib_btn_ok">TAMAM</string>
+
+    <!-- Ayarlar -->
+    <string name="setting_language">Dil / Language</string>
+    <string name="lang_tr">Türkçe</string>
+    <string name="lang_en">English</string>
+    <string name="setting_segment_mode">Bölge Hız Modu</string>
+    <string name="mode_5_zones">5 Bölge</string>
+    <string name="mode_2km">2 km</string>
+    <string name="mode_1km">1 km</string>
+    <string name="setting_auto_pause">Otomatik Duraklama (duruşları hariç tut)</string>
+    <string name="setting_keep_screen_on">Gidon modunda ekran açık kalsın</string>
+    <string name="setting_map_cache">Harita Önbelleği</string>
+    <string name="cache_usage">%.1f MB / 25 MB</string>
+    <string name="btn_clear_cache">TEMİZLE</string>
+    <string name="cache_cleared">Harita önbelleği temizlendi</string>
+
+    <!-- Pil & Güncelleme -->
+    <string name="setting_battery_opt">Arka Plan Pil Koruması</string>
+    <string name="battery_unrestricted">KISITLAMA YOK (KORUMALI)</string>
+    <string name="battery_restricted">KISITLI (UYUTABİLİR)</string>
+    <string name="btn_battery_fix">AYARLA</string>
+    <string name="battery_prompt_title">Arka Plan GPS Koruması</string>
+    <string name="battery_prompt_msg">Kinetik için pil kısıtlaması açık. Uzun otobüs veya bisiklet yolculuklarında ekran kapandığında Android GPS\'i durdurabilir. Kısıtlamasız moda geçilsin mi?</string>
+    <string name="battery_prompt_allow">Kısıtlamasız Yap</string>
+    <string name="battery_prompt_later">Sonra</string>
+
+    <string name="section_app_updates">UYGULAMA &amp; GÜNCELLEME</string>
+    <string name="version_badge">v%1$s (%2$d)</string>
+    <string name="current_version_label">Kurulu sürüm: v%1$s (%2$d)</string>
+    <string name="btn_update_drive">GÜNCELLE</string>
+    <string name="btn_open_drive">DRIVE</string>
+    <string name="update_checking">Google Drive\'dan sürüm kontrol ediliyor…</string>
+    <string name="update_downloading">Drive\'dan indiriliyor… %d%%</string>
+    <string name="update_downloading_indeterminate">Google Drive\'dan APK indiriliyor…</string>
+    <string name="update_up_to_date_title">Sürüm Güncel</string>
+    <string name="update_up_to_date_msg">Kurulu: v%1$s (%2$d)\nDrive: v%3$s (%4$d)</string>
+    <string name="update_reinstall">Yine de İndir</string>
+    <string name="update_failed_msg">Güncelleme başarısız: %s</string>
+    <string name="update_install_perm_msg">Lütfen bu kaynaktan uygulama yüklemeye izin verip geri dönün.</string>
+    <string name="update_no_drive_app">Bağlantıyı açacak tarayıcı veya Drive uygulaması bulunamadı.</string>
+
+    <!-- Bildirim -->
+    <string name="notif_channel_name">Yolculuk Kaydı</string>
+    <string name="notif_title_recording">Kayıt Açık</string>
+    <string name="notif_title_paused">Kayıt Duraklatıldı</string>
+    <string name="notif_action_pause">Duraklat</string>
+    <string name="notif_action_resume">Devam Et</string>
+    <string name="notif_action_stop">Bitir</string>
+
+    <!-- Diyalog & Geri Bildirim -->
+    <string name="default_trip_title">Yolculuk %s</string>
+    <string name="no_trips_yet">Henüz kayıtlı yolculuk yok.</string>
+    <string name="trip_saved_msg">Yolculuk kaydedildi</string>
+    <string name="trip_too_short_msg">Yolculuk kaydetmek için çok kısa</string>
+    <string name="flight_report_saved">Flight Reports\'a kaydedildi</string>
+    <string name="flight_report_removed">Flight Reports\'tan çıkarıldı</string>
+    <string name="confirm_delete_title">Yolculuk Silinsin mi?</string>
+    <string name="confirm_delete_msg">Bu yolculuk dahili hafızadan kalıcı olarak silinecek.</string>
+    <string name="confirm_stop_title">Yolculuk Bitirilsin mi?</string>
+    <string name="confirm_stop_msg">GPS kaydı durdurulup yolculuk kaydedilsin mi?</string>
+    <string name="cancel">İptal</string>
+    <string name="confirm">Onayla</string>
+    <string name="rename_flight_report">Flight Report Başlığı</string>
+    <string name="save">Kaydet</string>
+
+    <!-- İzinler -->
+    <string name="perm_location_needed">Hız ölçümü ve rota kaydı için hassas GPS izni gereklidir.</string>
+    <string name="perm_gps_disabled_hint">Lütfen cihazınızın Konum / GPS ayarını açın.</string>
+</resources>

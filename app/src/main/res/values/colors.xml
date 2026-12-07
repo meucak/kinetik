@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- S13 Scandinavian Cockpit Palette -->
+    <color name="oled_void">#060708</color>
+    <color name="surface">#111317</color>
+    <color name="elevated">#1A1D23</color>
+    <color name="hairline">#252A33</color>
+    <color name="ink_primary">#F2F4F7</color>
+    <color name="ink_secondary">#8E96A4</color>
+    <color name="accent_gold">#D4AF37</color>
+    <color name="accent_gold_dim">#55D4AF37</color>
+    <color name="critical_red">#EF4444</color>
+    <color name="critical_red_dim">#33EF4444</color>
+    <color name="nominal_green">#4ADE80</color>
+    <color name="led_unlit">#13161C</color>
+    <color name="scrim_dark">#CC060708</color>
+    <color name="route_light_accent">#C81E1E</color>
+</resources>
