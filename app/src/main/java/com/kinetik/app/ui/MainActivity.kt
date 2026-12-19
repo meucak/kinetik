@@ -49,6 +49,8 @@ import com.kinetik.app.tracking.RouteGapResolver
 import com.kinetik.app.tracking.SpeedFilter
 import com.kinetik.app.tracking.TrackingBus
 import com.kinetik.app.tracking.TrackingService
+import com.kinetik.app.spicy.SpicyActivity
+import com.kinetik.app.spicy.SpicyRouteRepository
 import com.kinetik.app.update.AppUpdater
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
@@ -66,6 +68,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: AppPrefs
     private lateinit var repo: TripRepository
+    private lateinit var spicyRepo: SpicyRouteRepository
 
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var topBar: View
@@ -92,6 +95,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnPrimaryAction: Button
 
     // Drawer views
+    private lateinit var btnOpenSpicy: View
+    private lateinit var tvSpicySavedCount: TextView
     private lateinit var btnDrawerModeActive: Button
     private lateinit var btnDrawerModeBackground: Button
     private lateinit var tvUsageModeDesc: TextView
@@ -251,6 +256,7 @@ class MainActivity : AppCompatActivity() {
 
         prefs = AppPrefs(this)
         repo = TripRepository(this)
+        spicyRepo = SpicyRouteRepository(this)
         previewSpeedFilter = SpeedFilter(
             autoPauseEnabled = false,
             calibrationFactor = prefs.calibrationFactor,
@@ -313,6 +319,8 @@ class MainActivity : AppCompatActivity() {
         btnSecondaryAction = findViewById(R.id.btnSecondaryAction)
         btnPrimaryAction = findViewById(R.id.btnPrimaryAction)
 
+        btnOpenSpicy = findViewById(R.id.btnOpenSpicy)
+        tvSpicySavedCount = findViewById(R.id.tvSpicySavedCount)
         btnDrawerModeActive = findViewById(R.id.btnDrawerModeActive)
         btnDrawerModeBackground = findViewById(R.id.btnDrawerModeBackground)
         tvUsageModeDesc = findViewById(R.id.tvUsageModeDesc)
@@ -380,6 +388,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.btnMenu).setOnClickListener {
             refreshDrawerData()
             drawerLayout.openDrawer(GravityCompat.START)
+        }
+
+        btnOpenSpicy.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.START)
+            startActivity(Intent(this, SpicyActivity::class.java))
         }
 
         btnDrawerModeActive.setOnClickListener {
@@ -814,6 +827,7 @@ class MainActivity : AppCompatActivity() {
 
         val kb = (repo.getFlightReportsStorageBytes() / 1024L).toInt()
         tvFlightStorage.text = getString(R.string.storage_kb, kb)
+        tvSpicySavedCount.text = runCatching { spicyRepo.getRouteCount().toString() }.getOrDefault("0")
         refreshCacheUsage()
         refreshBatteryStatus()
         updateSettingButtonsVisuals()

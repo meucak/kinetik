@@ -22,7 +22,9 @@ data class TripSummary(
     val isSaved: Boolean,
     val title: String,
     val pointCount: Int,
-    val blobBytes: Int
+    val blobBytes: Int,
+    val batteryStartPct: Int? = null,
+    val batteryEndPct: Int? = null
 )
 
 data class TripDetail(

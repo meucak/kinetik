@@ -1,0 +1,278 @@
+package com.kinetik.app.spicy
+
+import com.kinetik.app.tracking.RouteGapResolver
+import com.kinetik.app.tracking.SpeedFilter
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+data class GraphNode(
+    val id: Long,
+    val lat: Double,
+    val lon: Double
+)
+
+data class GraphEdge(
+    val to: Long,
+    val lengthM: Double,
+    val modeMultiplier: Double,
+    val wayId: Long
+)
+
+data class RoadGraph(
+    val nodes: Map<Long, GraphNode>,
+    val adj: Map<Long, List<GraphEdge>>
+)
+
+object OverpassGraphClient {
+    private const val HTTP_TIMEOUT_MS = 16_000
+    private const val METERS_PER_DEG_LAT = 111_320.0
+    private const val USER_AGENT = "Kinetik/1.3 (Android)"
+
+    private val OVERPASS_MIRRORS = listOf(
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    )
+
+    private val WALK_FORBIDDEN = setOf(
+        "motorway", "motorway_link", "trunk", "trunk_link",
+        "bus_guideway", "raceway", "construction", "proposed", "abandoned"
+    )
+
+    private val BIKE_FORBIDDEN = setOf(
+        "motorway", "motorway_link", "trunk", "trunk_link",
+        "steps", "corridor", "construction", "proposed", "abandoned"
+    )
+
+    fun edgeMultiplier(
+        highway: String,
+        tags: Map<String, String>,
+        mode: SpicyTravelMode
+    ): Double? {
+        val hw = highway.lowercase(Locale.US)
+        if (tags["access"]?.lowercase(Locale.US) == "private") return null
+
+        return when (mode) {
+            SpicyTravelMode.WALK -> {
+                if (hw in WALK_FORBIDDEN) return null
+                if (tags["foot"]?.lowercase(Locale.US) == "no") return null
+                when (hw) {
+                    "footway", "pedestrian", "path", "living_street", "residential", "unclassified" -> 1.0
+                    "cycleway" -> 1.05
+                    "service", "track", "tertiary", "tertiary_link", "steps" -> 1.15
+                    "secondary", "secondary_link" -> 1.40
+                    "primary", "primary_link" -> 1.75
+                    else -> 1.25
+                }
+            }
+            SpicyTravelMode.BIKE -> {
+                if (hw in BIKE_FORBIDDEN) return null
+                if (tags["bicycle"]?.lowercase(Locale.US) == "no") return null
+                val bikeTag = tags["bicycle"]?.lowercase(Locale.US)
+                when (hw) {
+                    "cycleway" -> 0.92
+                    "residential", "living_street", "unclassified", "path", "track", "tertiary", "tertiary_link" -> 1.0
+                    "service", "secondary", "secondary_link" -> 1.22
+                    "footway", "pedestrian" -> if (bikeTag in setOf("yes", "designated", "permissive")) 1.08 else 1.70
+                    "primary", "primary_link" -> 1.60
+                    else -> 1.25
+                }
+            }
+        }
+    }
+
+    fun parseOverpassJson(json: String, mode: SpicyTravelMode): RoadGraph {
+        val root = JSONObject(json)
+        val elements = root.optJSONArray("elements") ?: return RoadGraph(emptyMap(), emptyMap())
+
+        val nodes = HashMap<Long, GraphNode>(elements.length())
+        val adj = HashMap<Long, MutableList<GraphEdge>>()
+
+        // First pass: nodes
+        for (i in 0 until elements.length()) {
+            val el = elements.optJSONObject(i) ?: continue
+            if (el.optString("type") == "node") {
+                val id = el.optLong("id")
+                val lat = el.optDouble("lat", Double.NaN)
+                val lon = el.optDouble("lon", Double.NaN)
+                if (lat.isFinite() && lon.isFinite()) {
+                    nodes[id] = GraphNode(id, lat, lon)
+                }
+            }
+        }
+
+        // Second pass: ways
+        for (i in 0 until elements.length()) {
+            val el = elements.optJSONObject(i) ?: continue
+            if (el.optString("type") != "way") continue
+            val tagsObj = el.optJSONObject("tags") ?: continue
+            val highway = tagsObj.optString("highway", "")
+            if (highway.isBlank()) continue
+
+            val tags = HashMap<String, String>()
+            val keys = tagsObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                tags[k] = tagsObj.optString(k, "")
+            }
+
+            val mult = edgeMultiplier(highway, tags, mode) ?: continue
+            val wayId = el.optLong("id")
+            val nds = el.optJSONArray("nodes") ?: continue
+            val oneway = tags["oneway"]?.lowercase(Locale.US)
+            val onewayBike = tags["oneway:bicycle"]?.lowercase(Locale.US)
+            val isBikeOneWay = mode == SpicyTravelMode.BIKE &&
+                (oneway == "yes" || oneway == "1" || oneway == "true") &&
+                onewayBike != "no"
+            val reverseMult = if (isBikeOneWay) mult * 2.8 else mult
+
+            for (j in 0 until nds.length() - 1) {
+                val uId = nds.optLong(j)
+                val vId = nds.optLong(j + 1)
+                if (uId == vId) continue
+                val u = nodes[uId] ?: continue
+                val v = nodes[vId] ?: continue
+                val len = SpeedFilter.haversineMeters(u.lat, u.lon, v.lat, v.lon)
+                if (len < 0.2) continue
+                adj.getOrPut(uId) { ArrayList(2) }.add(GraphEdge(vId, len, mult, wayId))
+                adj.getOrPut(vId) { ArrayList(2) }.add(GraphEdge(uId, len, reverseMult, wayId))
+            }
+        }
+
+        val usedNodes = nodes.filterKeys { adj.containsKey(it) }
+        return RoadGraph(usedNodes, adj)
+    }
+
+    fun fetchRoadGraph(
+        targetPoints: List<GeoCoord>,
+        scaleMeters: Double,
+        mode: SpicyTravelMode
+    ): RoadGraph? {
+        if (targetPoints.isEmpty()) return null
+        var minLat = Double.POSITIVE_INFINITY
+        var maxLat = Double.NEGATIVE_INFINITY
+        var minLon = Double.POSITIVE_INFINITY
+        var maxLon = Double.NEGATIVE_INFINITY
+        for (p in targetPoints) {
+            if (p.lat < minLat) minLat = p.lat
+            if (p.lat > maxLat) maxLat = p.lat
+            if (p.lon < minLon) minLon = p.lon
+            if (p.lon > maxLon) maxLon = p.lon
+        }
+
+        val midLat = 0.5 * (minLat + maxLat)
+        val padM = max(180.0, scaleMeters * 0.22)
+        val dLat = padM / METERS_PER_DEG_LAT
+        val dLon = padM / (METERS_PER_DEG_LAT * cos(Math.toRadians(midLat)).coerceAtLeast(0.1))
+
+        val s = minLat - dLat
+        val w = minLon - dLon
+        val n = maxLat + dLat
+        val e = maxLon + dLon
+
+        val query = String.format(
+            Locale.US,
+            "[out:json][timeout:16];way[\"highway\"](%.6f,%.6f,%.6f,%.6f);(._;>;);out body;",
+            s, w, n, e
+        )
+        val body = "data=" + URLEncoder.encode(query, "UTF-8")
+
+        for (mirror in OVERPASS_MIRRORS) {
+            val resp = httpPost(mirror, body) ?: continue
+            val graph = runCatching { parseOverpassJson(resp, mode) }.getOrNull()
+            if (graph != null && graph.nodes.size >= 4) {
+                return graph
+            }
+        }
+        return null
+    }
+
+    fun fetchOsrmFallbackRoute(
+        targetPoints: List<GeoCoord>,
+        mode: SpicyTravelMode
+    ): List<GeoCoord>? {
+        if (targetPoints.size < 2) return null
+        val sampled = sampleUpTo(targetPoints, 24)
+        val coordsParam = sampled.joinToString(";") {
+            String.format(Locale.US, "%.6f,%.6f", it.lon, it.lat)
+        }
+
+        val urls = when (mode) {
+            SpicyTravelMode.WALK -> listOf(
+                "https://routing.openstreetmap.de/routed-foot/route/v1/foot/$coordsParam?overview=full&geometries=geojson",
+                "https://router.project-osrm.org/route/v1/driving/$coordsParam?overview=full&geometries=geojson"
+            )
+            SpicyTravelMode.BIKE -> listOf(
+                "https://routing.openstreetmap.de/routed-bike/route/v1/bike/$coordsParam?overview=full&geometries=geojson",
+                "https://router.project-osrm.org/route/v1/driving/$coordsParam?overview=full&geometries=geojson"
+            )
+        }
+
+        for (url in urls) {
+            val resp = httpGet(url) ?: continue
+            val latLons = runCatching { RouteGapResolver.parseOsrmCoordinates(resp, "routes") }.getOrNull()
+            if (!latLons.isNullOrEmpty() && latLons.size >= 2) {
+                return latLons.map { GeoCoord(it.first, it.second) }
+            }
+        }
+        return null
+    }
+
+    private fun sampleUpTo(points: List<GeoCoord>, maxCount: Int): List<GeoCoord> {
+        if (points.size <= maxCount) return points
+        val out = ArrayList<GeoCoord>(maxCount)
+        val step = (points.size - 1).toDouble() / (maxCount - 1).toDouble()
+        for (i in 0 until maxCount) {
+            out.add(points[(i * step).roundToInt().coerceIn(0, points.size - 1)])
+        }
+        return out
+    }
+
+    private fun httpPost(urlStr: String, formBody: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = HTTP_TIMEOUT_MS
+                readTimeout = HTTP_TIMEOUT_MS
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            }
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(formBody) }
+            if (conn.responseCode !in 200..299) return null
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun httpGet(urlStr: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = HTTP_TIMEOUT_MS
+                readTimeout = HTTP_TIMEOUT_MS
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", USER_AGENT)
+            }
+            if (conn.responseCode !in 200..299) return null
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+}

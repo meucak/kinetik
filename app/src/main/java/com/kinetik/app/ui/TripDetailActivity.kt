@@ -16,6 +16,7 @@ import com.kinetik.app.R
 import com.kinetik.app.data.AppPrefs
 import com.kinetik.app.data.TripDetail
 import com.kinetik.app.data.TripRepository
+import com.kinetik.app.tracking.BatteryTelemetry
 import com.kinetik.app.tracking.RouteGapResolver
 import com.kinetik.app.tracking.SegmentCalculator
 import com.kinetik.app.tracking.TrackingService
@@ -41,6 +42,8 @@ class TripDetailActivity : AppCompatActivity() {
     private lateinit var tvAvg: TextView
     private lateinit var tvDist: TextView
     private lateinit var tvDur: TextView
+    private lateinit var layoutDetailBattery: View
+    private lateinit var tvDetailBattery: TextView
     private lateinit var btnToggleSpeeds: Button
     private lateinit var btnFixRoute: Button
     private lateinit var btnFlightReport: Button
@@ -83,6 +86,8 @@ class TripDetailActivity : AppCompatActivity() {
         tvAvg = findViewById(R.id.tvDetailAvg)
         tvDist = findViewById(R.id.tvDetailDist)
         tvDur = findViewById(R.id.tvDetailDur)
+        layoutDetailBattery = findViewById(R.id.layoutDetailBattery)
+        tvDetailBattery = findViewById(R.id.tvDetailBattery)
         btnToggleSpeeds = findViewById(R.id.btnToggleSpeeds)
         btnFixRoute = findViewById(R.id.btnFixRoute)
         btnFlightReport = findViewById(R.id.btnFlightReport)
@@ -148,6 +153,19 @@ class TripDetailActivity : AppCompatActivity() {
         tvAvg.text = String.format(Locale.US, "%.1f km/h", s.avgSpeedKmh)
         tvDist.text = TrackingService.formatDistance(s.distanceM)
         tvDur.text = TrackingService.formatDuration(s.durationMs)
+
+        val batteryText = BatteryTelemetry.formatDetail(
+            startPct = s.batteryStartPct,
+            endPct = s.batteryEndPct,
+            durationMs = s.durationMs,
+            hourUnit = getString(R.string.unit_hour_short)
+        )
+        if (batteryText != null) {
+            layoutDetailBattery.visibility = View.VISIBLE
+            tvDetailBattery.text = batteryText
+        } else {
+            layoutDetailBattery.visibility = View.GONE
+        }
 
         updateFlightReportButton(s.isSaved)
         updateFixRouteButton(loaded)

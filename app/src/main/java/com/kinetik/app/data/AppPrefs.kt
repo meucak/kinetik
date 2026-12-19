@@ -60,9 +60,25 @@ class AppPrefs(context: Context) {
         get() = prefs.getLong(KEY_ACTIVE_SESSION_STARTED_AT_MS, 0L)
         set(value) = prefs.edit().putLong(KEY_ACTIVE_SESSION_STARTED_AT_MS, value).apply()
 
+    var activeSessionBatteryStartPct: Int
+        get() = prefs.getInt(KEY_ACTIVE_SESSION_BATTERY_START, -1)
+        set(value) = prefs.edit().putInt(KEY_ACTIVE_SESSION_BATTERY_START, value).apply()
+
     var batteryOptPromptDismissed: Boolean
         get() = prefs.getBoolean(KEY_BATTERY_OPT_PROMPT_DISMISSED, false)
         set(value) = prefs.edit().putBoolean(KEY_BATTERY_OPT_PROMPT_DISMISSED, value).apply()
+
+    var spicyVoiceEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SPICY_VOICE_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_SPICY_VOICE_ENABLED, value).apply()
+
+    var spicyTravelModeKey: String
+        get() = prefs.getString(KEY_SPICY_TRAVEL_MODE, "walk") ?: "walk"
+        set(value) = prefs.edit().putString(KEY_SPICY_TRAVEL_MODE, value).apply()
+
+    var activeSessionCustomTitle: String
+        get() = prefs.getString(KEY_ACTIVE_SESSION_CUSTOM_TITLE, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_ACTIVE_SESSION_CUSTOM_TITLE, value).apply()
 
     companion object {
         private const val KEY_SEGMENT_MODE = "segment_mode"
@@ -78,6 +94,10 @@ class AppPrefs(context: Context) {
         private const val KEY_TILE_CACHE_VERSION = "tile_cache_version"
         private const val KEY_ACTIVE_SESSION_RECORDING = "active_session_recording"
         private const val KEY_ACTIVE_SESSION_STARTED_AT_MS = "active_session_started_at_ms"
+        private const val KEY_ACTIVE_SESSION_BATTERY_START = "active_session_battery_start"
         private const val KEY_BATTERY_OPT_PROMPT_DISMISSED = "battery_opt_prompt_dismissed"
+        private const val KEY_SPICY_VOICE_ENABLED = "spicy_voice_enabled"
+        private const val KEY_SPICY_TRAVEL_MODE = "spicy_travel_mode"
+        private const val KEY_ACTIVE_SESSION_CUSTOM_TITLE = "active_session_custom_title"
     }
 }

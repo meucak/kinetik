@@ -2,6 +2,7 @@ package com.kinetik.app.data
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import java.sql.Connection
@@ -104,5 +105,63 @@ class RollingBufferTest {
 
         assertEquals(listOf("Recent C", "Recent B", "Recent A"), queryTitles(0))
         assertEquals(emptyList<String>(), queryTitles(1))
+    }
+
+    @Test
+    fun schemaMigrationAddsBatteryColumnsAndPreservesExistingRows() {
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { legacyConn ->
+            legacyConn.createStatement().use { st ->
+                st.execute(
+                    """
+                    CREATE TABLE trips (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        started_at INTEGER NOT NULL,
+                        ended_at INTEGER NOT NULL,
+                        duration_ms INTEGER NOT NULL,
+                        moving_duration_ms INTEGER NOT NULL,
+                        distance_m REAL NOT NULL,
+                        avg_speed_kmh REAL NOT NULL,
+                        max_speed_kmh REAL NOT NULL,
+                        is_saved INTEGER NOT NULL DEFAULT 0,
+                        title TEXT NOT NULL,
+                        point_count INTEGER NOT NULL,
+                        track_blob BLOB NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                st.execute(
+                    """
+                    INSERT INTO trips (
+                        started_at, ended_at, duration_ms, moving_duration_ms,
+                        distance_m, avg_speed_kmh, max_speed_kmh, is_saved,
+                        title, point_count, track_blob
+                    ) VALUES (1000, 2000, 1000, 1000, 100.0, 10.0, 15.0, 0, 'Legacy', 2, X'0102')
+                    """.trimIndent()
+                )
+                st.execute(TripSql.ALTER_ADD_BATTERY_START_SQL)
+                st.execute(TripSql.ALTER_ADD_BATTERY_END_SQL)
+                st.execute(
+                    """
+                    INSERT INTO trips (
+                        started_at, ended_at, duration_ms, moving_duration_ms,
+                        distance_m, avg_speed_kmh, max_speed_kmh, is_saved,
+                        title, point_count, track_blob, battery_start, battery_end
+                    ) VALUES (3000, 4000, 1000, 1000, 200.0, 12.0, 18.0, 0, 'WithBattery', 2, X'0102', 88, 83)
+                    """.trimIndent()
+                )
+                val rs = st.executeQuery(
+                    "SELECT title, battery_start, battery_end FROM trips ORDER BY started_at ASC"
+                )
+                rs.next()
+                assertEquals("Legacy", rs.getString(1))
+                assertNull(rs.getObject(2))
+                assertNull(rs.getObject(3))
+
+                rs.next()
+                assertEquals("WithBattery", rs.getString(1))
+                assertEquals(88, rs.getInt(2))
+                assertEquals(83, rs.getInt(3))
+            }
+        }
     }
 }

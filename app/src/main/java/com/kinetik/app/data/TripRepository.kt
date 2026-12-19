@@ -17,7 +17,9 @@ class TripRepository(context: Context) {
         distanceM: Double,
         avgSpeedKmh: Float,
         maxSpeedKmh: Float,
-        defaultTitle: String
+        defaultTitle: String,
+        batteryStartPct: Int? = null,
+        batteryEndPct: Int? = null
     ): Long {
         val blob = TrackCodec.encode(points)
         val db = dbHelper.writableDatabase
@@ -36,6 +38,8 @@ class TripRepository(context: Context) {
                 put("title", defaultTitle)
                 put("point_count", points.size)
                 put("track_blob", blob)
+                if (batteryStartPct != null) put("battery_start", batteryStartPct) else putNull("battery_start")
+                if (batteryEndPct != null) put("battery_end", batteryEndPct) else putNull("battery_end")
             }
             insertedId = db.insertOrThrow(TripSql.TABLE_TRIPS, null, cv)
             db.execSQL(TripSql.PRUNE_ROLLING_SQL)
@@ -67,14 +71,15 @@ class TripRepository(context: Context) {
             """
             SELECT id, started_at, ended_at, duration_ms, moving_duration_ms,
                    distance_m, avg_speed_kmh, max_speed_kmh, is_saved,
-                   title, point_count, LENGTH(track_blob), track_blob
+                   title, point_count, LENGTH(track_blob),
+                   battery_start, battery_end, track_blob
             FROM trips WHERE id = ?
             """.trimIndent(),
             arrayOf(id.toString())
         ).use { c ->
             if (!c.moveToFirst()) return null
             val summary = cursorToSummary(c)
-            val blob = c.getBlob(12)
+            val blob = c.getBlob(14)
             val points = TrackCodec.decode(blob)
             return TripDetail(summary, points)
         }
@@ -144,7 +149,8 @@ class TripRepository(context: Context) {
             """
             SELECT id, started_at, ended_at, duration_ms, moving_duration_ms,
                    distance_m, avg_speed_kmh, max_speed_kmh, is_saved,
-                   title, point_count, LENGTH(track_blob)
+                   title, point_count, LENGTH(track_blob),
+                   battery_start, battery_end
             FROM trips
             WHERE is_saved = ?
             ORDER BY started_at DESC, id DESC$limitClause
@@ -171,7 +177,9 @@ class TripRepository(context: Context) {
             isSaved = c.getInt(8) != 0,
             title = c.getString(9),
             pointCount = c.getInt(10),
-            blobBytes = c.getInt(11)
+            blobBytes = c.getInt(11),
+            batteryStartPct = if (c.isNull(12)) null else c.getInt(12),
+            batteryEndPct = if (c.isNull(13)) null else c.getInt(13)
         )
 
     private fun incrementalVacuum() {

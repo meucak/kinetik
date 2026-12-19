@@ -105,6 +105,7 @@ class TrackingService : Service() {
     private lateinit var prefs: AppPrefs
     private lateinit var repo: TripRepository
     private lateinit var speedFilter: SpeedFilter
+    private lateinit var motionSensorGate: MotionSensorGate
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
@@ -121,6 +122,15 @@ class TrackingService : Service() {
     private var lastLon: Double? = null
     private var lastGpsFixElapsedMs: Long = 0L
     private var lastWatchdogResetElapsedMs: Long = 0L
+    private var tripBatteryStartPct: Int? = null
+    private var gpsLowPowerMode: Boolean = false
+    private var fallbackProvidersActive: Boolean = false
+    private var lastNotifUpdateElapsedMs: Long = 0L
+    private var lastNotifContent: String = ""
+
+    private lateinit var openAppIntent: PendingIntent
+    private lateinit var pauseIntent: PendingIntent
+    private lateinit var stopIntent: PendingIntent
 
     private val recordedPoints = ArrayList<TrackPoint>()
     private lateinit var recoveryFile: File
@@ -128,12 +138,33 @@ class TrackingService : Service() {
     private val tickRunnable = object : Runnable {
         override fun run() {
             if (status != RecordStatus.IDLE) {
+                val nowElapsed = SystemClock.elapsedRealtime()
                 if (status == RecordStatus.RECORDING) {
                     speedFilter.onStaleTick(System.currentTimeMillis())
-                    val nowElapsed = SystemClock.elapsedRealtime()
+                    val snap = motionSensorGate.snapshot(nowElapsed)
+
+                    if (!gpsLowPowerMode &&
+                        snap.motionState == MotionState.STATIONARY &&
+                        snap.stationaryDurationMs >= STATIONARY_LOW_POWER_DELAY_MS &&
+                        lastFilterOutput?.point?.isMoving != true
+                    ) {
+                        gpsLowPowerMode = true
+                        fallbackProvidersActive = false
+                        motionSensorGate.setOrientationEnabled(false)
+                        requestLocationFixes()
+                    } else if (!gpsLowPowerMode &&
+                        !fallbackProvidersActive &&
+                        lastGpsFixElapsedMs > 0L &&
+                        (nowElapsed - lastGpsFixElapsedMs) >= FALLBACK_ENABLE_AFTER_NO_GPS_MS
+                    ) {
+                        enableFallbackProviders()
+                    }
+
                     val noGpsForMs = nowElapsed - lastGpsFixElapsedMs
                     val sinceResetMs = nowElapsed - lastWatchdogResetElapsedMs
-                    if (lastGpsFixElapsedMs > 0L && noGpsForMs >= GPS_WATCHDOG_TIMEOUT_MS &&
+                    if (!gpsLowPowerMode &&
+                        lastGpsFixElapsedMs > 0L &&
+                        noGpsForMs >= GPS_WATCHDOG_TIMEOUT_MS &&
                         sinceResetMs >= GPS_WATCHDOG_TIMEOUT_MS
                     ) {
                         lastWatchdogResetElapsedMs = nowElapsed
@@ -142,7 +173,7 @@ class TrackingService : Service() {
                     }
                 }
                 publishState()
-                updateNotification()
+                maybeUpdateNotification(nowElapsed)
                 mainHandler.postDelayed(this, 1000L)
             }
         }
@@ -165,10 +196,19 @@ class TrackingService : Service() {
         }
 
     private fun handleLocation(location: Location, providerKind: SpeedFilter.ProviderKind) {
+        if (location.elapsedRealtimeNanos > 0L) {
+            val ageNanos = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
+            if (ageNanos > MAX_LOCATION_AGE_NANOS) {
+                return
+            }
+        }
         val acc = if (location.hasAccuracy()) location.accuracy else 99f
         val nowElapsed = SystemClock.elapsedRealtime()
         if (providerKind == SpeedFilter.ProviderKind.GPS && acc <= 25f) {
             lastGpsFixElapsedMs = nowElapsed
+            if (fallbackProvidersActive) {
+                removeFallbackProviders()
+            }
         }
 
         // Update UI indicator: always show GPS if fresh, otherwise show incoming provider
@@ -202,6 +242,7 @@ class TrackingService : Service() {
         } else {
             System.currentTimeMillis()
         }
+        val sensorSnap = motionSensorGate.snapshot(nowElapsed)
         val out = speedFilter.onSample(
             SpeedFilter.SampleInput(
                 timestampMs = fixMs,
@@ -210,24 +251,34 @@ class TrackingService : Service() {
                 accuracyM = acc,
                 dopplerSpeedMps = doppler,
                 speedAccuracyMps = speedAcc,
-                providerKind = providerKind
+                providerKind = providerKind,
+                bearingDeg = if (location.hasBearing()) location.bearing else null,
+                sensorMotion = sensorSnap.motionState,
+                compassHeadingDeg = sensorSnap.headingDeg
             )
         )
         if (out.accepted) {
             lastFilterOutput = out
             val pt = out.point
             if (pt != null) {
-                recordedPoints.add(pt)
-                TrackingBus.appendRoutePoint(pt)
-                runCatching { TrackCodec.appendPointToStream(recoveryFile, pt) }
+                val prev = recordedPoints.lastOrNull()
+                val shouldSkipDuplicateStationary = !pt.isMoving &&
+                    prev != null &&
+                    !prev.isMoving &&
+                    (pt.timestampMs - prev.timestampMs) < STATIONARY_POINT_DEDUP_MS
+                if (!shouldSkipDuplicateStationary) {
+                    recordedPoints.add(pt)
+                    TrackingBus.appendRoutePoint(pt)
+                    runCatching { TrackCodec.appendPointToStream(recoveryFile, pt) }
+                }
             }
             if (providerKind == SpeedFilter.ProviderKind.GPS && acc <= 25f) {
                 lastGpsFixElapsedMs = nowElapsed
             }
             lastAccuracyM = if (location.hasAccuracy()) location.accuracy else null
             lastSignalSource = mappedSource
-            lastLat = location.latitude
-            lastLon = location.longitude
+            lastLat = pt?.lat ?: location.latitude
+            lastLon = pt?.lon ?: location.longitude
         }
         publishState()
     }
@@ -244,6 +295,10 @@ class TrackingService : Service() {
             deadzoneKmh = prefs.deadzoneKmh,
             smoothingProfile = prefs.smoothingProfile
         )
+        motionSensorGate = MotionSensorGate(this) { newState ->
+            onSensorMotionChanged(newState)
+        }
+        initNotificationIntents()
         recoveryFile = File(filesDir, RECOVERY_FILE_NAME)
         ensureChannel()
     }
@@ -258,7 +313,7 @@ class TrackingService : Service() {
             return START_STICKY
         }
         when (intent.action) {
-            ACTION_START -> startRecording()
+            ACTION_START -> startRecording(intent.getStringExtra(EXTRA_CUSTOM_TITLE))
             ACTION_TOGGLE_PAUSE -> togglePause()
             ACTION_STOP -> stopAndSave()
             ACTION_REFRESH_SETTINGS -> {
@@ -289,12 +344,13 @@ class TrackingService : Service() {
     override fun onDestroy() {
         isServiceRunning = false
         mainHandler.removeCallbacks(tickRunnable)
+        motionSensorGate.stop()
         removeAllLocationUpdates()
         releaseWakeLock()
         super.onDestroy()
     }
 
-    private fun startRecording() {
+    private fun startRecording(customTitle: String? = null) {
         if (status != RecordStatus.IDLE) return
 
         val hasFine = ContextCompat.checkSelfPermission(
@@ -320,11 +376,20 @@ class TrackingService : Service() {
         lastFilterOutput = null
         lastGpsFixElapsedMs = nowElapsed
         lastWatchdogResetElapsedMs = nowElapsed
+        gpsLowPowerMode = false
+        fallbackProvidersActive = false
+        lastNotifUpdateElapsedMs = 0L
+        lastNotifContent = ""
         status = RecordStatus.RECORDING
         isServiceRunning = true
+        tripBatteryStartPct = BatteryTelemetry.readBatteryPercent(this)
         prefs.activeSessionRecording = true
         prefs.activeSessionStartedAtMs = now
+        prefs.activeSessionBatteryStartPct = tripBatteryStartPct ?: -1
+        prefs.activeSessionCustomTitle = customTitle?.trim().orEmpty()
 
+        motionSensorGate.setOrientationEnabled(true)
+        motionSensorGate.start()
         acquireWakeLock()
         beginForeground()
 
@@ -340,6 +405,7 @@ class TrackingService : Service() {
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasFine) {
             prefs.activeSessionRecording = false
+            prefs.activeSessionBatteryStartPct = -1
             stopSelf()
             return
         }
@@ -379,7 +445,14 @@ class TrackingService : Service() {
         }
         status = RecordStatus.RECORDING
         isServiceRunning = true
+        tripBatteryStartPct = prefs.activeSessionBatteryStartPct.takeIf { it in 0..100 }
+        gpsLowPowerMode = false
+        fallbackProvidersActive = false
+        lastNotifUpdateElapsedMs = 0L
+        lastNotifContent = ""
 
+        motionSensorGate.setOrientationEnabled(true)
+        motionSensorGate.start()
         acquireWakeLock()
         beginForeground()
         requestLocationFixes()
@@ -408,11 +481,20 @@ class TrackingService : Service() {
                 accumulatedActiveMs += (now - activeSegmentStartMs).coerceAtLeast(0L)
                 status = RecordStatus.PAUSED
                 speedFilter.onPause(now)
+                motionSensorGate.stop()
+                gpsLowPowerMode = false
+                fallbackProvidersActive = false
+                removeAllLocationUpdates()
             }
             RecordStatus.PAUSED -> {
                 activeSegmentStartMs = now
                 status = RecordStatus.RECORDING
                 speedFilter.onResume(now)
+                gpsLowPowerMode = false
+                fallbackProvidersActive = false
+                motionSensorGate.setOrientationEnabled(true)
+                motionSensorGate.start()
+                requestLocationFixes()
             }
             RecordStatus.IDLE -> return
         }
@@ -434,6 +516,9 @@ class TrackingService : Service() {
         }
 
         mainHandler.removeCallbacks(tickRunnable)
+        motionSensorGate.stop()
+        gpsLowPowerMode = false
+        fallbackProvidersActive = false
         removeAllLocationUpdates()
 
         val out = lastFilterOutput
@@ -441,12 +526,18 @@ class TrackingService : Service() {
         val movingMs = out?.movingMs ?: 0L
         val maxKmh = out?.maxSpeedKmh ?: 0f
         val avgKmh = out?.avgSpeedKmh ?: 0f
+        val batteryEndPct = BatteryTelemetry.readBatteryPercent(this)
 
         var savedId: Long? = null
         if (recordedPoints.size >= 2 || totalActiveMs >= 3000L) {
             val locCtx = LocaleHelper.wrapContext(this, prefs.languageTag)
             val dateStr = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date(tripStartedAtMs))
-            val title = locCtx.getString(R.string.default_trip_title, dateStr)
+            val customTitle = prefs.activeSessionCustomTitle.trim()
+            val title = if (customTitle.isNotEmpty()) {
+                customTitle
+            } else {
+                locCtx.getString(R.string.default_trip_title, dateStr)
+            }
             savedId = repo.saveFinishedTrip(
                 points = recordedPoints.toList(),
                 startedAtMs = tripStartedAtMs,
@@ -456,13 +547,18 @@ class TrackingService : Service() {
                 distanceM = distanceM,
                 avgSpeedKmh = avgKmh,
                 maxSpeedKmh = maxKmh,
-                defaultTitle = title
+                defaultTitle = title,
+                batteryStartPct = tripBatteryStartPct,
+                batteryEndPct = batteryEndPct
             )
         }
 
         if (recoveryFile.exists()) recoveryFile.delete()
+        tripBatteryStartPct = null
         prefs.activeSessionRecording = false
         prefs.activeSessionStartedAtMs = 0L
+        prefs.activeSessionBatteryStartPct = -1
+        prefs.activeSessionCustomTitle = ""
         isServiceRunning = false
         recordedPoints.clear()
         TrackingBus.clearRoutePoints()
@@ -493,46 +589,82 @@ class TrackingService : Service() {
 
     private fun removeAllLocationUpdates() {
         runCatching { locationManager.removeUpdates(gpsListener) }
+        removeFallbackProviders()
+    }
+
+    private fun removeFallbackProviders() {
+        fallbackProvidersActive = false
         runCatching { locationManager.removeUpdates(fusedListener) }
         runCatching { locationManager.removeUpdates(networkListener) }
     }
 
-    private fun requestLocationFixes() {
+    private fun enableFallbackProviders() {
+        if (fallbackProvidersActive || gpsLowPowerMode) return
         try {
-            removeAllLocationUpdates()
-            val minTimeMs = if (prefs.usageMode == UsageMode.ACTIVE) 500L else 1000L
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    minTimeMs,
-                    0f,
-                    gpsListener,
-                    Looper.getMainLooper()
-                )
-            }
+            var enabledAny = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 locationManager.allProviders.contains(LocationManager.FUSED_PROVIDER)
             ) {
                 runCatching {
                     locationManager.requestLocationUpdates(
                         LocationManager.FUSED_PROVIDER,
-                        3000L,
+                        4000L,
                         10f,
                         fusedListener,
                         Looper.getMainLooper()
                     )
+                    enabledAny = true
                 }
             }
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 runCatching {
                     locationManager.requestLocationUpdates(
                         LocationManager.NETWORK_PROVIDER,
-                        5000L,
-                        25f,
+                        10_000L,
+                        30f,
                         networkListener,
                         Looper.getMainLooper()
                     )
+                    enabledAny = true
                 }
+            }
+            fallbackProvidersActive = enabledAny
+        } catch (_: SecurityException) {
+            stopAndSave()
+        }
+    }
+
+    private fun onSensorMotionChanged(newState: MotionState) {
+        if (status != RecordStatus.RECORDING) return
+        if (newState == MotionState.MOVING && gpsLowPowerMode) {
+            gpsLowPowerMode = false
+            motionSensorGate.setOrientationEnabled(true)
+            lastGpsFixElapsedMs = SystemClock.elapsedRealtime()
+            requestLocationFixes()
+        }
+    }
+
+    private fun requestLocationFixes() {
+        try {
+            removeAllLocationUpdates()
+            val minTimeMs = if (gpsLowPowerMode) {
+                STATIONARY_GPS_MIN_TIME_MS
+            } else if (prefs.usageMode == UsageMode.ACTIVE) {
+                1000L
+            } else {
+                1500L
+            }
+            val minDistanceM = if (gpsLowPowerMode) STATIONARY_GPS_MIN_DIST_M else 0f
+            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                locationManager.requestLocationUpdates(
+                    LocationManager.GPS_PROVIDER,
+                    minTimeMs,
+                    minDistanceM,
+                    gpsListener,
+                    Looper.getMainLooper()
+                )
+            } else if (!gpsLowPowerMode) {
+                enableFallbackProviders()
             }
         } catch (_: SecurityException) {
             stopAndSave()
@@ -584,24 +716,8 @@ class TrackingService : Service() {
         }
     }
 
-    private fun updateNotification() {
-        notificationManager.notify(NOTIFICATION_ID, buildNotification())
-    }
-
-    private fun buildNotification(): Notification {
-        val locCtx = LocaleHelper.wrapContext(this, prefs.languageTag)
-        val st = TrackingBus.state
-        val isPaused = status == RecordStatus.PAUSED
-
-        val title = locCtx.getString(
-            if (isPaused) R.string.notif_title_paused else R.string.notif_title_recording
-        )
-        val speedText = String.format(Locale.US, "%.1f km/h", st.liveSpeedKmh)
-        val distText = formatDistance(st.distanceM)
-        val timeText = formatDuration(currentElapsedMs())
-        val content = "$speedText · $distText · $timeText"
-
-        val openAppIntent = PendingIntent.getActivity(
+    private fun initNotificationIntents() {
+        openAppIntent = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java).apply {
@@ -609,20 +725,52 @@ class TrackingService : Service() {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val pauseIntent = PendingIntent.getService(
+        pauseIntent = PendingIntent.getService(
             this,
             1,
             Intent(this, TrackingService::class.java).setAction(ACTION_TOGGLE_PAUSE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        val stopIntent = PendingIntent.getService(
+        stopIntent = PendingIntent.getService(
             this,
             2,
             Intent(this, TrackingService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun maybeUpdateNotification(nowElapsed: Long) {
+        if ((nowElapsed - lastNotifUpdateElapsedMs) < NOTIF_UPDATE_INTERVAL_MS) return
+        val content = formatNotificationContent()
+        if (content == lastNotifContent) return
+        lastNotifUpdateElapsedMs = nowElapsed
+        lastNotifContent = content
+        notificationManager.notify(NOTIFICATION_ID, buildNotification(content))
+    }
+
+    private fun updateNotification() {
+        val content = formatNotificationContent()
+        lastNotifUpdateElapsedMs = SystemClock.elapsedRealtime()
+        lastNotifContent = content
+        notificationManager.notify(NOTIFICATION_ID, buildNotification(content))
+    }
+
+    private fun formatNotificationContent(): String {
+        val st = TrackingBus.state
+        val speedText = String.format(Locale.US, "%.1f km/h", st.liveSpeedKmh)
+        val distText = formatDistance(st.distanceM)
+        val timeText = formatDuration(currentElapsedMs())
+        return "$speedText · $distText · $timeText"
+    }
+
+    private fun buildNotification(precomputedContent: String? = null): Notification {
+        val locCtx = LocaleHelper.wrapContext(this, prefs.languageTag)
+        val isPaused = status == RecordStatus.PAUSED
+
+        val title = locCtx.getString(
+            if (isPaused) R.string.notif_title_paused else R.string.notif_title_recording
+        )
+        val content = precomputedContent ?: formatNotificationContent()
 
         val pauseLabel = locCtx.getString(
             if (isPaused) R.string.notif_action_resume else R.string.notif_action_pause
@@ -715,14 +863,25 @@ class TrackingService : Service() {
         const val ACTION_STOP = "com.kinetik.app.ACTION_STOP"
         const val ACTION_REFRESH_LOCALE = "com.kinetik.app.ACTION_REFRESH_LOCALE"
         const val ACTION_REFRESH_SETTINGS = "com.kinetik.app.ACTION_REFRESH_SETTINGS"
+        const val EXTRA_CUSTOM_TITLE = "com.kinetik.app.extra.CUSTOM_TITLE"
         const val RECOVERY_FILE_NAME = "active_trip.tmp"
 
         private const val CHANNEL_ID = "kinetik_recording"
         private const val NOTIFICATION_ID = 4107
-        private const val GPS_WATCHDOG_TIMEOUT_MS = 20_000L
+        private const val GPS_WATCHDOG_TIMEOUT_MS = 45_000L
+        private const val FALLBACK_ENABLE_AFTER_NO_GPS_MS = 12_000L
+        private const val STATIONARY_LOW_POWER_DELAY_MS = 15_000L
+        private const val STATIONARY_GPS_MIN_TIME_MS = 8_000L
+        private const val STATIONARY_GPS_MIN_DIST_M = 5f
+        private const val NOTIF_UPDATE_INTERVAL_MS = 4_000L
+        private const val STATIONARY_POINT_DEDUP_MS = 15_000L
+        private const val MAX_LOCATION_AGE_NANOS = 10_000_000_000L
 
-        fun sendAction(context: Context, action: String) {
+        fun sendAction(context: Context, action: String, customTitle: String? = null) {
             val intent = Intent(context, TrackingService::class.java).setAction(action)
+            if (!customTitle.isNullOrBlank()) {
+                intent.putExtra(EXTRA_CUSTOM_TITLE, customTitle)
+            }
             if (action == ACTION_START) {
                 ContextCompat.startForegroundService(context, intent)
             } else {
@@ -737,6 +896,7 @@ class TrackingService : Service() {
             if (!file.exists()) {
                 prefs.activeSessionRecording = false
                 prefs.activeSessionStartedAtMs = 0L
+                prefs.activeSessionBatteryStartPct = -1
                 return
             }
             val points = runCatching { TrackCodec.readRecoveryStream(file) }.getOrDefault(emptyList())
@@ -763,6 +923,8 @@ class TrackingService : Service() {
                 val avgKmh = if (movingMs >= 1000L) ((dist / (movingMs / 1000.0)) * 3.6).toFloat() else 0f
                 val dateStr = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date(startMs))
                 val title = context.getString(R.string.default_trip_title, dateStr)
+                val startBatt = prefs.activeSessionBatteryStartPct.takeIf { it in 0..100 }
+                val endBatt = BatteryTelemetry.readBatteryPercent(context)
                 TripRepository(context).saveFinishedTrip(
                     points = points,
                     startedAtMs = startMs,
@@ -772,12 +934,15 @@ class TrackingService : Service() {
                     distanceM = dist,
                     avgSpeedKmh = avgKmh,
                     maxSpeedKmh = maxKmh,
-                    defaultTitle = title
+                    defaultTitle = title,
+                    batteryStartPct = startBatt,
+                    batteryEndPct = endBatt
                 )
             }
             file.delete()
             prefs.activeSessionRecording = false
             prefs.activeSessionStartedAtMs = 0L
+            prefs.activeSessionBatteryStartPct = -1
         }
 
         fun formatDistance(meters: Double): String {

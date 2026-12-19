@@ -7,6 +7,7 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.kinetik.app.R
 import com.kinetik.app.data.TripSummary
+import com.kinetik.app.tracking.BatteryTelemetry
 import com.kinetik.app.tracking.TrackingService
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,7 +49,13 @@ class TripListAdapter(
             val dur = TrackingService.formatDuration(item.durationMs)
             val avg = String.format(Locale.US, "%.1f", item.avgSpeedKmh)
             val max = String.format(Locale.US, "%.1f", item.maxSpeedKmh)
-            tvMeta.text = "$dist · $dur · AVG $avg · MAX $max km/h\n${dateFmt.format(Date(item.startedAtMs))} · ${maxOf(1, item.blobBytes / 1024)} KB"
+            val batt = BatteryTelemetry.formatCompact(item.batteryStartPct, item.batteryEndPct)
+            val battSuffix = if (batt != null) {
+                " · ${itemView.context.getString(R.string.label_battery)} $batt"
+            } else {
+                ""
+            }
+            tvMeta.text = "$dist · $dur · AVG $avg · MAX $max km/h\n${dateFmt.format(Date(item.startedAtMs))} · ${maxOf(1, item.blobBytes / 1024)} KB$battSuffix"
             tvBadge.visibility = if (item.isSaved) View.VISIBLE else View.GONE
             itemView.setOnClickListener { onClick(item) }
         }

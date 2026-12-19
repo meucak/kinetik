@@ -2,7 +2,16 @@
 
 Bisiklet ve yürüyüş için optimize edilmiş, saf native Android (Kotlin) GPS hız göstergesi ve rota kaydedici.
 
-## Özellikler / Features (v1.2.0)
+## Özellikler / Features (v1.3.0)
+- **SPICY · GPS Art Eklentisi (Menü → SPICY):**
+  - **Tasarım Stüdyosu:** Serbest el çizimi (Geri Al / Temizle) veya tek çizgili vektör fontla yazı girişi (`Ç, Ğ, İ, Ö, Ş, Ü`, rakamlar ve `<3` kalp desteği).
+  - **Harita Konumlandırma & Sokaklara Oturtma:** OpenStreetMap üzerinde konumlandırma, ölçek (`150–3000 m`), açı (`-180° / +180°`), **Yürüyüş** (varsayılan) ve **Bisiklet** modları. Overpass OSM yol grafiği + şekil odaklı A\* (otoyol/özel mülk filtreli, tek yön bisiklet cezalı) ve OSRM foot/bike yedek rota motoru ile mesafe, tahmini süre ve **benzerlik `%`** önizlemesi.
+  - **Kayıt & Tekrar Oynatma:** SQLite (`spicy_routes`, DB v3) ile sınırsız rota kaydetme, açma, silme ve tekrar başlatma.
+  - **Canlı Navigasyon (Haptic Yok):** Haritada hedef hayalet çizgi, **geçilen yol** (yeşil düz) ve **kalan yol** (altın kesikli); yerel dönüş yönergeleri ve rotadan sapma uyarısı; açılıp kapatılabilen **sesli yönlendirme** (`TextToSpeech`, TR/EN); **CEP** (ekran uyuyabilen düşük güçlü OLED görünüm) ve **GİDON** modları. Gerçek iz mevcut `TrackingService` ile `SPICY: <rota adı>` başlığıyla kaydedilir.
+- **Sensör Füzyonlu Durgunluk Kilidi & Anti-Sürüklenme Motoru:**
+  - `MotionSensorGate` (ivmeölçer + pusula füzyonu) ile durgunluk tespiti, düşük güçlü GNSS/ölçüm polling modu ve araç/bisiklet güvenli geçişi (`vehicle override`).
+  - **Durgunluk Bulut Kilidi & Doppler SNR Filtresi:** Sabit otururken oluşan GPS/FUSED çoklu-yol (multipath) salınımlarını merkez yarıçap içinde kilitler, gürültü tabanındaki Doppler hızlarını eler, `FUSED` sağlayıcıyı hassas hız/mesafe motorundan izole eder ve zayıf/baz istasyonu pinpon sıçramalarını 2-adım tutarlılık doğrulamasıyla engeller; `10 sn` üzeri önbellek (stale) konumlarını reddeder.
+- **Yolculuk Pil Tüketim Takibi:** Her kaydın başlangıç ve bitiş pil yüzdesini (`%`), net değişimi ve (5 dk+ yolculuklarda) saatlik tüketim oranını (`%/sa`) otomatik kaydeder ve yolculuk listesi + detay ekranında gösterir.
 - **Otobüs / Uzun Yol Anti-Işınlanma & Hibrit GPS Motoru:**
   - `GPS_PROVIDER`, `FUSED_PROVIDER` (API 31+) ve `NETWORK_PROVIDER` paralel dinleme + 20 sn GNSS Watchdog + `START_STICKY` süreç yeniden başlatma kurtarması.
   - Çift katmanlı doğruluk eşiği: Hız kadranı ve `MAX` hız için sıkı `<= 25 m` GPS; zayıf sinyal / kapalı araç içi için `25–120 m` ve baz istasyonu/Wi-Fi fallback iz noktaları (`isCoarse`).

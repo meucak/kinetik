@@ -30,6 +30,8 @@
     <string name="label_duration">SÜRE</string>
     <string name="label_avg_speed">ORT</string>
     <string name="label_max_speed">MAX</string>
+    <string name="label_battery">PİL</string>
+    <string name="unit_hour_short">sa</string>
 
     <!-- Aksiyon Butonları -->
     <string name="btn_last_trip">SON YOLCULUK</string>
@@ -149,4 +151,74 @@
     <!-- İzinler -->
     <string name="perm_location_needed">Hız ölçümü ve rota kaydı için hassas GPS izni gereklidir.</string>
     <string name="perm_gps_disabled_hint">Lütfen cihazınızın Konum / GPS ayarını açın.</string>
+
+    <!-- SPICY GPS Art -->
+    <string name="section_spicy">SPICY</string>
+    <string name="spicy_drawer_title">SPICY · GPS ART</string>
+    <string name="spicy_drawer_sub">Sokaklara şekil veya yazı çiz</string>
+    <string name="spicy_saved_badge">%d KAYIT</string>
+    <string name="spicy_title">SPICY</string>
+    <string name="spicy_tab_studio">TASARLA</string>
+    <string name="spicy_tab_map">HARİTA</string>
+    <string name="spicy_tab_saved">KAYITLI</string>
+    <string name="spicy_input_draw">ÇİZİM</string>
+    <string name="spicy_input_text">YAZI</string>
+    <string name="spicy_btn_undo">GERİ AL</string>
+    <string name="spicy_btn_clear">TEMİZLE</string>
+    <string name="spicy_text_hint">Yazı gir (örn. SELAM, AŞK, &lt;3)</string>
+    <string name="spicy_canvas_hint">Parmağınla şeklini çiz (tek veya çok çizgi)</string>
+    <string name="spicy_btn_place_on_map">HARİTADA KONUMLANDIR →</string>
+    <string name="spicy_need_drawing">Lütfen önce bir şekil çiz veya yazı gir.</string>
+    <string name="spicy_mode_walk">YÜRÜYÜŞ</string>
+    <string name="spicy_mode_bike">BİSİKLET</string>
+    <string name="spicy_scale_label">ÖLÇEK · %d m</string>
+    <string name="spicy_rot_label">AÇI · %d°</string>
+    <string name="spicy_btn_snap">SOKAKLARA OTURT</string>
+    <string name="spicy_btn_snapping">HESAPLANIYOR…</string>
+    <string name="spicy_btn_save">KAYDET</string>
+    <string name="spicy_btn_start_nav">NAVİGASYONU BAŞLAT</string>
+    <string name="spicy_snap_failed">Rota sokaklara oturtulamadı. Konumu/ölçeği değiştirip veya interneti kontrol edip tekrar dene.</string>
+    <string name="spicy_snap_hint">Haritayı kaydırarak şekli konumlandır, ardından sokaklara oturt.</string>
+    <string name="spicy_sim_label">BENZERLİK</string>
+    <string name="spicy_eta_label">SÜRE</string>
+    <string name="spicy_src_label">KAYNAK</string>
+    <string name="spicy_save_dialog_title">SPICY Rotasını Kaydet</string>
+    <string name="spicy_save_dialog_hint">Rota adı</string>
+    <string name="spicy_saved_ok">SPICY rotası kaydedildi</string>
+    <string name="spicy_empty_saved">Henüz kayıtlı SPICY rotası yok.</string>
+    <string name="spicy_run_count">%d kez</string>
+    <string name="spicy_btn_open">AÇ</string>
+    <string name="spicy_delete_title">SPICY Rotası Silinsin mi?</string>
+    <string name="spicy_delete_msg">Bu kayıtlı rota kalıcı olarak silinecek.</string>
+    <string name="spicy_default_route_name">SPICY %s</string>
+    <string name="spicy_nav_voice_on">SES AÇIK</string>
+    <string name="spicy_nav_voice_off">SESSİZ</string>
+    <string name="spicy_nav_pocket">CEP</string>
+    <string name="spicy_nav_mount">GİDON</string>
+    <string name="spicy_nav_pocket_exit">CEP MODUNDAN ÇIK</string>
+    <string name="spicy_nav_pocket_hint">Ekran kapansa bile sesli yönlendirme sürer</string>
+    <string name="spicy_nav_mount_exit">GİDON MODU · ÇIKMAK İÇİN DOKUN</string>
+    <string name="spicy_nav_elapsed">GEÇİLEN</string>
+    <string name="spicy_nav_remaining">KALAN</string>
+    <string name="spicy_nav_progress">TAMAM</string>
+    <string name="spicy_nav_speed">HIZ</string>
+    <string name="spicy_nav_off_route">ROTADAN ÇIKTIN · %d m</string>
+    <string name="spicy_nav_btn_finish">BİTİR &amp; KAYDET</string>
+    <string name="spicy_nav_no_route">Rota bulunamadı.</string>
+    <string name="spicy_nav_waiting_gps">GPS sinyali bekleniyor…</string>
+    <string name="spicy_turn_straight">Düz devam et</string>
+    <string name="spicy_turn_slight_left">Hafif sola dön</string>
+    <string name="spicy_turn_left">Sola dön</string>
+    <string name="spicy_turn_sharp_left">Keskin sola dön</string>
+    <string name="spicy_turn_slight_right">Hafif sağa dön</string>
+    <string name="spicy_turn_right">Sağa dön</string>
+    <string name="spicy_turn_sharp_right">Keskin sağa dön</string>
+    <string name="spicy_turn_uturn">U dönüşü yap</string>
+    <string name="spicy_turn_arrive">Hedefe ulaştın</string>
+    <string name="spicy_tts_pre_turn">%1$d metre sonra %2$s</string>
+    <string name="spicy_tts_turn_now">Şimdi %s</string>
+    <string name="spicy_tts_off_route">Rotadan %d metre saptın</string>
+    <string name="spicy_tts_back_on_route">Rotaya geri döndün</string>
+    <string name="spicy_tts_arrived">Rota tamamlandı</string>
+    <string name="spicy_tts_enabled_msg">Sesli yönlendirme açıldı</string>
 </resources>

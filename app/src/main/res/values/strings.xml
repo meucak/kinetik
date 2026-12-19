@@ -30,6 +30,8 @@
     <string name="label_duration">TIME</string>
     <string name="label_avg_speed">AVG</string>
     <string name="label_max_speed">MAX</string>
+    <string name="label_battery">BATTERY</string>
+    <string name="unit_hour_short">h</string>
 
     <!-- Action Buttons -->
     <string name="btn_last_trip">LAST TRIP</string>
@@ -149,4 +151,74 @@
     <!-- Permissions -->
     <string name="perm_location_needed">Precise GPS permission is required to measure speed and record routes.</string>
     <string name="perm_gps_disabled_hint">Please enable GPS / Location on your device.</string>
+
+    <!-- SPICY GPS Art -->
+    <string name="section_spicy">SPICY</string>
+    <string name="spicy_drawer_title">SPICY · GPS ART</string>
+    <string name="spicy_drawer_sub">Draw or type shapes on real streets</string>
+    <string name="spicy_saved_badge">%d SAVED</string>
+    <string name="spicy_title">SPICY</string>
+    <string name="spicy_tab_studio">DESIGN</string>
+    <string name="spicy_tab_map">MAP</string>
+    <string name="spicy_tab_saved">SAVED</string>
+    <string name="spicy_input_draw">DRAW</string>
+    <string name="spicy_input_text">TEXT</string>
+    <string name="spicy_btn_undo">UNDO</string>
+    <string name="spicy_btn_clear">CLEAR</string>
+    <string name="spicy_text_hint">Type text (e.g. HI, AŞK, &lt;3)</string>
+    <string name="spicy_canvas_hint">Draw your shape with one or more strokes</string>
+    <string name="spicy_btn_place_on_map">PLACE ON MAP →</string>
+    <string name="spicy_need_drawing">Please draw a shape or enter text first.</string>
+    <string name="spicy_mode_walk">WALK</string>
+    <string name="spicy_mode_bike">BIKE</string>
+    <string name="spicy_scale_label">SCALE · %d m</string>
+    <string name="spicy_rot_label">ROTATE · %d°</string>
+    <string name="spicy_btn_snap">SNAP TO STREETS</string>
+    <string name="spicy_btn_snapping">SNAPPING…</string>
+    <string name="spicy_btn_save">SAVE</string>
+    <string name="spicy_btn_start_nav">START NAV</string>
+    <string name="spicy_snap_failed">Could not snap route to streets. Try panning/scaling or check internet.</string>
+    <string name="spicy_snap_hint">Pan the map to position the shape, then snap to streets.</string>
+    <string name="spicy_sim_label">MATCH</string>
+    <string name="spicy_eta_label">ETA</string>
+    <string name="spicy_src_label">SRC</string>
+    <string name="spicy_save_dialog_title">Save SPICY Route</string>
+    <string name="spicy_save_dialog_hint">Route name</string>
+    <string name="spicy_saved_ok">SPICY route saved</string>
+    <string name="spicy_empty_saved">No saved SPICY routes yet.</string>
+    <string name="spicy_run_count">%d runs</string>
+    <string name="spicy_btn_open">OPEN</string>
+    <string name="spicy_delete_title">Delete SPICY Route?</string>
+    <string name="spicy_delete_msg">This saved route will be permanently deleted.</string>
+    <string name="spicy_default_route_name">SPICY %s</string>
+    <string name="spicy_nav_voice_on">VOICE ON</string>
+    <string name="spicy_nav_voice_off">MUTED</string>
+    <string name="spicy_nav_pocket">POCKET</string>
+    <string name="spicy_nav_mount">MOUNT</string>
+    <string name="spicy_nav_pocket_exit">EXIT POCKET MODE</string>
+    <string name="spicy_nav_pocket_hint">Voice guidance stays active while screen sleeps</string>
+    <string name="spicy_nav_mount_exit">MOUNT MODE · TAP TO EXIT</string>
+    <string name="spicy_nav_elapsed">ELAPSED</string>
+    <string name="spicy_nav_remaining">REMAINING</string>
+    <string name="spicy_nav_progress">DONE</string>
+    <string name="spicy_nav_speed">SPEED</string>
+    <string name="spicy_nav_off_route">OFF ROUTE · %d m</string>
+    <string name="spicy_nav_btn_finish">FINISH &amp; SAVE</string>
+    <string name="spicy_nav_no_route">Route not found.</string>
+    <string name="spicy_nav_waiting_gps">Waiting for GPS signal…</string>
+    <string name="spicy_turn_straight">Continue straight</string>
+    <string name="spicy_turn_slight_left">Slight left</string>
+    <string name="spicy_turn_left">Turn left</string>
+    <string name="spicy_turn_sharp_left">Sharp left</string>
+    <string name="spicy_turn_slight_right">Slight right</string>
+    <string name="spicy_turn_right">Turn right</string>
+    <string name="spicy_turn_sharp_right">Sharp right</string>
+    <string name="spicy_turn_uturn">Make a U-turn</string>
+    <string name="spicy_turn_arrive">Arrive at finish</string>
+    <string name="spicy_tts_pre_turn">In %1$d meters, %2$s</string>
+    <string name="spicy_tts_turn_now">Now, %s</string>
+    <string name="spicy_tts_off_route">Off route by %d meters</string>
+    <string name="spicy_tts_back_on_route">Back on route</string>
+    <string name="spicy_tts_arrived">Route complete</string>
+    <string name="spicy_tts_enabled_msg">Voice guidance enabled</string>
 </resources>
