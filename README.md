@@ -2,12 +2,15 @@
 
 Bisiklet ve yürüyüş için optimize edilmiş, saf native Android (Kotlin) GPS hız göstergesi ve rota kaydedici.
 
-## Özellikler / Features (v1.3.0)
-- **SPICY · GPS Art Eklentisi (Menü → SPICY):**
-  - **Tasarım Stüdyosu:** Serbest el çizimi (Geri Al / Temizle) veya tek çizgili vektör fontla yazı girişi (`Ç, Ğ, İ, Ö, Ş, Ü`, rakamlar ve `<3` kalp desteği).
-  - **Harita Konumlandırma & Sokaklara Oturtma:** OpenStreetMap üzerinde konumlandırma, ölçek (`150–3000 m`), açı (`-180° / +180°`), **Yürüyüş** (varsayılan) ve **Bisiklet** modları. Overpass OSM yol grafiği + şekil odaklı A\* (otoyol/özel mülk filtreli, tek yön bisiklet cezalı) ve OSRM foot/bike yedek rota motoru ile mesafe, tahmini süre ve **benzerlik `%`** önizlemesi.
-  - **Kayıt & Tekrar Oynatma:** SQLite (`spicy_routes`, DB v3) ile sınırsız rota kaydetme, açma, silme ve tekrar başlatma.
-  - **Canlı Navigasyon (Haptic Yok):** Haritada hedef hayalet çizgi, **geçilen yol** (yeşil düz) ve **kalan yol** (altın kesikli); yerel dönüş yönergeleri ve rotadan sapma uyarısı; açılıp kapatılabilen **sesli yönlendirme** (`TextToSpeech`, TR/EN); **CEP** (ekran uyuyabilen düşük güçlü OLED görünüm) ve **GİDON** modları. Gerçek iz mevcut `TrackingService` ile `SPICY: <rota adı>` başlığıyla kaydedilir.
+## Özellikler / Features (v1.4.0)
+- **SPICY v2 · GPS Art Eklentisi (Menü → SPICY):**
+  - **Tasarım Stüdyosu:** Serbest el çizimi (Geri Al / Temizle) veya tek çizgili vektör fontla yazı girişi (`Ç, Ğ, İ, Ö, Ş, Ü`, rakamlar ve `<3` kalp desteği) + şekil karmaşıklığına göre minimum ölçek önerisi.
+  - **HMM / Viterbi Sokak Oturtma Motoru:** Yalnızca kavşaklara değil bölünmüş yol parçalarına (`35 m` kenar alt bölümleme) oturtma; her köşe-koruyucu örnek için `K=5` aday düğüm, sokak yön/açı uyumu cezası, U-dönüşü ve sapma cezaları, `75 m`'ye kadar çıkmaz sokak (lollipop) budama ve Overpass 15 dk bellek önbelleği.
+  - **Bağlantı Modları (Duraklat-Atla / Tek Çizgi):** Çoklu çizgileri/harfleri bozmadan ayıran Strava Art tarzı **Duraklat-Atla** modu (`SPC2` çoklu çizgi codec) veya mevcut çizgilerin üzerinden geri dönmeyi tercih eden A\* bağlantılı **Tek Çizgi** modu.
+  - **En İyi Oturuş (Auto-Fit):** Hızlı 2D Chamfer mesafe alanı ve baskın sokak ızgara açısı tespitiyle konum, açı ve ölçek kombinasyonlarını tarayıp en yüksek **Fréchet + Chamfer** benzerlikli rotayı otomatik seçer.
+  - **Harita Konumlandırma:** OpenStreetMap üzerinde konumlandırma, ölçek (`150–3000 m`), açı (`-180° / +180°`), **Yürüyüş** (varsayılan) ve **Bisiklet** modları; OSRM çoklu çizgi yedek rota desteği.
+  - **Kayıt & Tekrar Oynatma:** SQLite (`spicy_routes`, DB v3, geriye uyumlu `SPC1/SPC2`) ile sınırsız rota kaydetme, açma, silme ve tekrar başlatma.
+  - **Canlı Navigasyon (Haptic Yok):** Ayrı hedef hayalet çizgileri, **geçilen yol** (yeşil düz), **kalan yol** (altın kesikli) ve ince noktalı çizgi geçiş hatları; yerel dönüş yönergeleri, çizgi bitişinde **Duraklat-Atla** sesli uyarısı (`TextToSpeech`, TR/EN), rotadan sapma uyarısı; **CEP** ve **GİDON** modları. Gerçek iz mevcut `TrackingService` ile `SPICY: <rota adı>` başlığıyla kaydedilir.
 - **Sensör Füzyonlu Durgunluk Kilidi & Anti-Sürüklenme Motoru:**
   - `MotionSensorGate` (ivmeölçer + pusula füzyonu) ile durgunluk tespiti, düşük güçlü GNSS/ölçüm polling modu ve araç/bisiklet güvenli geçişi (`vehicle override`).
   - **Durgunluk Bulut Kilidi & Doppler SNR Filtresi:** Sabit otururken oluşan GPS/FUSED çoklu-yol (multipath) salınımlarını merkez yarıçap içinde kilitler, gürültü tabanındaki Doppler hızlarını eler, `FUSED` sağlayıcıyı hassas hız/mesafe motorundan izole eder ve zayıf/baz istasyonu pinpon sıçramalarını 2-adım tutarlılık doğrulamasıyla engeller; `10 sn` üzeri önbellek (stale) konumlarını reddeder.

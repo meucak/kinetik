@@ -78,9 +78,11 @@ class SpicyNavActivity : AppCompatActivity() {
     private lateinit var btnPocketExit: Button
 
     private var myLocationOverlay: MyLocationNewOverlay? = null
-    private var ghostLine: Polyline? = null
-    private var remainingLine: Polyline? = null
-    private var elapsedLine: Polyline? = null
+    private val ghostLines = ArrayList<Polyline>()
+    private val remainingLines = ArrayList<Polyline>()
+    private val elapsedLines = ArrayList<Polyline>()
+    private val transferLines = ArrayList<Polyline>()
+    private var breakIndexSet: Set<Int> = emptySet()
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -132,7 +134,9 @@ class SpicyNavActivity : AppCompatActivity() {
             return
         }
 
-        tracker = SpicyNavTracker(activePlan.routePoints, activePlan.travelMode)
+        val builtTracker = SpicyNavTracker.fromPlan(activePlan)
+        tracker = builtTracker
+        breakIndexSet = builtTracker.strokeBreakIndices
         if (activePlan.id > 0L) {
             runCatching { spicyRepo.recordRun(activePlan.id) }
         }
@@ -254,28 +258,60 @@ class SpicyNavActivity : AppCompatActivity() {
         navMapView.controller.setZoom(16.5)
 
         val density = resources.displayMetrics.density
-        if (activePlan.targetPoints.size >= 2) {
-            ghostLine = Polyline().apply {
-                setPoints(activePlan.targetPoints.map { GeoPoint(it.lat, it.lon) })
+        val tStrokes = activePlan.targetStrokes.ifEmpty {
+            if (activePlan.targetPoints.size >= 2) listOf(activePlan.targetPoints) else emptyList()
+        }
+        for (st in tStrokes) {
+            if (st.size < 2) continue
+            val gLine = Polyline().apply {
+                setPoints(st.map { GeoPoint(it.lat, it.lon) })
                 outlinePaint.color = Color.argb(90, 242, 244, 247)
                 outlinePaint.strokeWidth = 2f * density
             }
-            navMapView.overlays.add(ghostLine)
+            ghostLines.add(gLine)
+            navMapView.overlays.add(gLine)
         }
 
-        remainingLine = Polyline().apply {
-            setPoints(activePlan.routePoints.map { GeoPoint(it.lat, it.lon) })
-            outlinePaint.color = MapTileConfig.routeLineColor(this@SpicyNavActivity, prefs.mapStyle)
-            outlinePaint.strokeWidth = 4.5f * density
-            outlinePaint.pathEffect = DashPathEffect(floatArrayOf(12f * density, 8f * density), 0f)
+        val rStrokes = activePlan.routeStrokes.ifEmpty {
+            if (activePlan.routePoints.size >= 2) listOf(activePlan.routePoints) else emptyList()
         }
-        navMapView.overlays.add(remainingLine)
+        if (rStrokes.size > 1) {
+            val transferDash = DashPathEffect(floatArrayOf(4f * density, 7f * density), 0f)
+            for (k in 0 until rStrokes.lastIndex) {
+                val a = rStrokes[k].last()
+                val b = rStrokes[k + 1].first()
+                val tLine = Polyline().apply {
+                    setPoints(listOf(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)))
+                    outlinePaint.color = Color.argb(125, 212, 175, 55)
+                    outlinePaint.strokeWidth = 1.8f * density
+                    outlinePaint.pathEffect = transferDash
+                }
+                transferLines.add(tLine)
+                navMapView.overlays.add(tLine)
+            }
+        }
 
-        elapsedLine = Polyline().apply {
-            outlinePaint.color = ContextCompat.getColor(this@SpicyNavActivity, R.color.nominal_green)
-            outlinePaint.strokeWidth = 5.5f * density
+        val routeDash = DashPathEffect(floatArrayOf(12f * density, 8f * density), 0f)
+        val routeColor = MapTileConfig.routeLineColor(this@SpicyNavActivity, prefs.mapStyle)
+        val elapsedColor = ContextCompat.getColor(this@SpicyNavActivity, R.color.nominal_green)
+        // Pre-allocate one remaining + one elapsed polyline per stroke so jump gaps never connect
+        for (st in rStrokes) {
+            val remLine = Polyline().apply {
+                setPoints(st.map { GeoPoint(it.lat, it.lon) })
+                outlinePaint.color = routeColor
+                outlinePaint.strokeWidth = 4.5f * density
+                outlinePaint.pathEffect = routeDash
+            }
+            remainingLines.add(remLine)
+            navMapView.overlays.add(remLine)
+
+            val elLine = Polyline().apply {
+                outlinePaint.color = elapsedColor
+                outlinePaint.strokeWidth = 5.5f * density
+            }
+            elapsedLines.add(elLine)
+            navMapView.overlays.add(elLine)
         }
-        navMapView.overlays.add(elapsedLine)
 
         val pts = activePlan.routePoints.map { GeoPoint(it.lat, it.lon) }
         navMapView.controller.setCenter(pts.first())
@@ -414,8 +450,40 @@ class SpicyNavActivity : AppCompatActivity() {
     }
 
     private fun renderSnapshotOnMap(snap: SpicyNavigator.NavSnapshot) {
-        elapsedLine?.setPoints(snap.elapsedPath.map { GeoPoint(it.lat, it.lon) })
-        remainingLine?.setPoints(snap.remainingPath.map { GeoPoint(it.lat, it.lon) })
+        if (breakIndexSet.isEmpty() || remainingLines.size <= 1) {
+            elapsedLines.firstOrNull()?.setPoints(snap.elapsedPath.map { GeoPoint(it.lat, it.lon) })
+            remainingLines.firstOrNull()?.setPoints(snap.remainingPath.map { GeoPoint(it.lat, it.lon) })
+        } else {
+            // Split elapsedPath and remainingPath cleanly at stroke boundaries using original stroke lengths
+            val planStrokes = plan?.routeStrokes.orEmpty().filter { it.size >= 2 }
+            val elapsedCount = snap.elapsedPath.size
+            var cursor = 0
+            for (s in planStrokes.indices) {
+                val st = planStrokes[s]
+                val sEnd = cursor + st.size
+                val elSeg: List<GeoCoord>
+                val remSeg: List<GeoCoord>
+                when {
+                    elapsedCount <= cursor + 1 -> {
+                        elSeg = emptyList()
+                        remSeg = st
+                    }
+                    elapsedCount >= sEnd + 1 -> {
+                        elSeg = st
+                        remSeg = emptyList()
+                    }
+                    else -> {
+                        val splitIdx = (elapsedCount - 1 - cursor).coerceIn(1, st.size - 1)
+                        val projPt = snap.elapsedPath.last()
+                        elSeg = st.subList(0, splitIdx) + projPt
+                        remSeg = listOf(projPt) + st.subList(splitIdx, st.size)
+                    }
+                }
+                elapsedLines.getOrNull(s)?.setPoints(elSeg.map { GeoPoint(it.lat, it.lon) })
+                remainingLines.getOrNull(s)?.setPoints(remSeg.map { GeoPoint(it.lat, it.lon) })
+                cursor = sEnd
+            }
+        }
         navMapView.invalidate()
     }
 

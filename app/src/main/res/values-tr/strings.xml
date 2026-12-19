@@ -171,10 +171,16 @@
     <string name="spicy_need_drawing">Lütfen önce bir şekil çiz veya yazı gir.</string>
     <string name="spicy_mode_walk">YÜRÜYÜŞ</string>
     <string name="spicy_mode_bike">BİSİKLET</string>
+    <string name="spicy_connect_pause">DURAKLAT-ATLA</string>
+    <string name="spicy_connect_continuous">TEK ÇİZGİ</string>
     <string name="spicy_scale_label">ÖLÇEK · %d m</string>
     <string name="spicy_rot_label">AÇI · %d°</string>
     <string name="spicy_btn_snap">SOKAKLARA OTURT</string>
     <string name="spicy_btn_snapping">HESAPLANIYOR…</string>
+    <string name="spicy_btn_autofit">EN İYİ OTURUŞ</string>
+    <string name="spicy_btn_autofitting">ARANIYOR…</string>
+    <string name="spicy_autofit_done">En iyi uyum: %%%1$d (açı %2$+d°, ölçek %%%3$d)</string>
+    <string name="spicy_scale_too_small_hint">Bu şekil için ölçek küçük. Daha net çizim için en az %d m önerilir.</string>
     <string name="spicy_btn_save">KAYDET</string>
     <string name="spicy_btn_start_nav">NAVİGASYONU BAŞLAT</string>
     <string name="spicy_snap_failed">Rota sokaklara oturtulamadı. Konumu/ölçeği değiştirip veya interneti kontrol edip tekrar dene.</string>
@@ -214,11 +220,13 @@
     <string name="spicy_turn_right">Sağa dön</string>
     <string name="spicy_turn_sharp_right">Keskin sağa dön</string>
     <string name="spicy_turn_uturn">U dönüşü yap</string>
+    <string name="spicy_turn_pause_transfer">Duraklat · sonraki çizgi</string>
     <string name="spicy_turn_arrive">Hedefe ulaştın</string>
     <string name="spicy_tts_pre_turn">%1$d metre sonra %2$s</string>
     <string name="spicy_tts_turn_now">Şimdi %s</string>
     <string name="spicy_tts_off_route">Rotadan %d metre saptın</string>
     <string name="spicy_tts_back_on_route">Rotaya geri döndün</string>
+    <string name="spicy_tts_pause_transfer">%1$d. çizgi bitti. Kaydı duraklatıp %2$d çizgiden sonrakinin başına geç.</string>
     <string name="spicy_tts_arrived">Rota tamamlandı</string>
     <string name="spicy_tts_enabled_msg">Sesli yönlendirme açıldı</string>
 </resources>

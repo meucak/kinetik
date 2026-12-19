@@ -73,12 +73,15 @@ class SpicyActivity : AppCompatActivity() {
     private lateinit var seekRotation: SeekBar
     private lateinit var btnModeWalk: Button
     private lateinit var btnModeBike: Button
+    private lateinit var btnConnectPause: Button
+    private lateinit var btnConnectContinuous: Button
     private lateinit var layoutSnapSummary: View
     private lateinit var tvSnapDist: TextView
     private lateinit var tvSnapEta: TextView
     private lateinit var tvSnapSim: TextView
     private lateinit var tvSnapSource: TextView
     private lateinit var btnSnapRoads: Button
+    private lateinit var btnAutoFit: Button
     private lateinit var layoutPostSnapActions: View
     private lateinit var btnSaveSpicyRoute: Button
     private lateinit var btnStartSpicyNav: Button
@@ -91,6 +94,7 @@ class SpicyActivity : AppCompatActivity() {
     private var activeTab = Tab.STUDIO
     private var isTextMode = false
     private var travelMode = SpicyTravelMode.WALK
+    private var connectMode = SpicyConnectMode.PAUSE_JUMP
     private var scaleMeters = 600.0
     private var rotationDeg = 0f
     private var currentStrokes: List<List<NormPoint>> = emptyList()
@@ -107,6 +111,7 @@ class SpicyActivity : AppCompatActivity() {
         prefs = AppPrefs(this)
         spicyRepo = SpicyRouteRepository(this)
         travelMode = SpicyTravelMode.fromKey(prefs.spicyTravelModeKey)
+        connectMode = SpicyConnectMode.fromKey(prefs.spicyConnectModeKey)
 
         bindViews()
         setupStudio()
@@ -152,12 +157,15 @@ class SpicyActivity : AppCompatActivity() {
         seekRotation = findViewById(R.id.seekRotation)
         btnModeWalk = findViewById(R.id.btnModeWalk)
         btnModeBike = findViewById(R.id.btnModeBike)
+        btnConnectPause = findViewById(R.id.btnConnectPause)
+        btnConnectContinuous = findViewById(R.id.btnConnectContinuous)
         layoutSnapSummary = findViewById(R.id.layoutSnapSummary)
         tvSnapDist = findViewById(R.id.tvSnapDist)
         tvSnapEta = findViewById(R.id.tvSnapEta)
         tvSnapSim = findViewById(R.id.tvSnapSim)
         tvSnapSource = findViewById(R.id.tvSnapSource)
         btnSnapRoads = findViewById(R.id.btnSnapRoads)
+        btnAutoFit = findViewById(R.id.btnAutoFit)
         layoutPostSnapActions = findViewById(R.id.layoutPostSnapActions)
         btnSaveSpicyRoute = findViewById(R.id.btnSaveSpicyRoute)
         btnStartSpicyNav = findViewById(R.id.btnStartSpicyNav)
@@ -262,6 +270,7 @@ class SpicyActivity : AppCompatActivity() {
         updateScaleLabel()
         updateRotationLabel()
         updateTravelModeVisuals()
+        updateConnectModeVisuals()
 
         seekScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -304,7 +313,23 @@ class SpicyActivity : AppCompatActivity() {
             renderShapePreviewOnMap()
         }
 
+        btnConnectPause.setOnClickListener {
+            connectMode = SpicyConnectMode.PAUSE_JUMP
+            prefs.spicyConnectModeKey = connectMode.key
+            updateConnectModeVisuals()
+            clearSnappedPlan()
+            renderShapePreviewOnMap()
+        }
+        btnConnectContinuous.setOnClickListener {
+            connectMode = SpicyConnectMode.CONTINUOUS
+            prefs.spicyConnectModeKey = connectMode.key
+            updateConnectModeVisuals()
+            clearSnappedPlan()
+            renderShapePreviewOnMap()
+        }
+
         btnSnapRoads.setOnClickListener { snapCurrentShape() }
+        btnAutoFit.setOnClickListener { autoFitCurrentShape() }
         btnSaveSpicyRoute.setOnClickListener { promptSaveCurrentRoute() }
         btnStartSpicyNav.setOnClickListener {
             val plan = snappedPlan ?: return@setOnClickListener
@@ -389,6 +414,11 @@ class SpicyActivity : AppCompatActivity() {
         btnModeBike.isSelected = travelMode == SpicyTravelMode.BIKE
     }
 
+    private fun updateConnectModeVisuals() {
+        btnConnectPause.isSelected = connectMode == SpicyConnectMode.PAUSE_JUMP
+        btnConnectContinuous.isSelected = connectMode == SpicyConnectMode.CONTINUOUS
+    }
+
     private fun clearPreviewOverlays() {
         previewOverlays.forEach {
             when (it) {
@@ -404,6 +434,14 @@ class SpicyActivity : AppCompatActivity() {
         if (currentStrokes.isEmpty()) {
             spicyMapView.invalidate()
             return
+        }
+        val minRec = SpicyGeometry.recommendedMinScaleMeters(currentStrokes)
+        if (scaleMeters < minRec) {
+            tvMapHint.text = getString(R.string.spicy_scale_too_small_hint, minRec)
+            tvMapHint.setTextColor(ContextCompat.getColor(this, R.color.accent_gold))
+        } else {
+            tvMapHint.text = getString(R.string.spicy_snap_hint)
+            tvMapHint.setTextColor(ContextCompat.getColor(this, R.color.ink_primary))
         }
         val center = spicyMapView.mapCenter
         val sep = SpicyGeometry.projectSeparateStrokesToGeo(
@@ -433,46 +471,78 @@ class SpicyActivity : AppCompatActivity() {
         clearPreviewOverlays()
         val density = resources.displayMetrics.density
 
-        if (plan.targetPoints.size >= 2) {
+        val targetStrokes = plan.targetStrokes.ifEmpty {
+            if (plan.targetPoints.size >= 2) listOf(plan.targetPoints) else emptyList()
+        }
+        val ghostDash = DashPathEffect(floatArrayOf(8f * density, 8f * density), 0f)
+        for (st in targetStrokes) {
+            if (st.size < 2) continue
             val ghost = Polyline().apply {
-                setPoints(plan.targetPoints.map { GeoPoint(it.lat, it.lon) })
+                setPoints(st.map { GeoPoint(it.lat, it.lon) })
                 outlinePaint.color = Color.argb(95, 242, 244, 247)
                 outlinePaint.strokeWidth = 2f * density
-                outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8f * density, 8f * density), 0f)
+                outlinePaint.pathEffect = ghostDash
             }
             previewOverlays.add(ghost)
             spicyMapView.overlays.add(ghost)
         }
 
-        if (plan.routePoints.size >= 2) {
-            val geoPts = plan.routePoints.map { GeoPoint(it.lat, it.lon) }
-            val snapped = Polyline().apply {
-                setPoints(geoPts)
-                outlinePaint.color = MapTileConfig.routeLineColor(this@SpicyActivity, prefs.mapStyle)
-                outlinePaint.strokeWidth = 4.5f * density
+        val routeStrokes = plan.routeStrokes.ifEmpty {
+            if (plan.routePoints.size >= 2) listOf(plan.routePoints) else emptyList()
+        }
+        if (routeStrokes.isNotEmpty()) {
+            val routeColor = MapTileConfig.routeLineColor(this@SpicyActivity, prefs.mapStyle)
+            if (routeStrokes.size > 1) {
+                val transferDash = DashPathEffect(floatArrayOf(4f * density, 7f * density), 0f)
+                for (k in 0 until routeStrokes.lastIndex) {
+                    val a = routeStrokes[k].last()
+                    val b = routeStrokes[k + 1].first()
+                    val transferLine = Polyline().apply {
+                        setPoints(listOf(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)))
+                        outlinePaint.color = Color.argb(125, 212, 175, 55)
+                        outlinePaint.strokeWidth = 1.8f * density
+                        outlinePaint.pathEffect = transferDash
+                    }
+                    previewOverlays.add(transferLine)
+                    spicyMapView.overlays.add(transferLine)
+                }
             }
-            previewOverlays.add(snapped)
-            spicyMapView.overlays.add(snapped)
 
-            val startMarker = Marker(spicyMapView).apply {
-                position = geoPts.first()
-                title = "START"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            val allGeoPts = ArrayList<GeoPoint>()
+            for (st in routeStrokes) {
+                if (st.size < 2) continue
+                val gPts = st.map { GeoPoint(it.lat, it.lon) }
+                allGeoPts.addAll(gPts)
+                val snapped = Polyline().apply {
+                    setPoints(gPts)
+                    outlinePaint.color = routeColor
+                    outlinePaint.strokeWidth = 4.5f * density
+                }
+                previewOverlays.add(snapped)
+                spicyMapView.overlays.add(snapped)
             }
-            val endMarker = Marker(spicyMapView).apply {
-                position = geoPts.last()
-                title = "FINISH"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            }
-            previewOverlays.add(startMarker)
-            previewOverlays.add(endMarker)
-            spicyMapView.overlays.add(startMarker)
-            spicyMapView.overlays.add(endMarker)
 
-            spicyMapView.post {
-                if (!isFinishing && geoPts.size >= 2) {
-                    val bbox = BoundingBox.fromGeoPoints(geoPts)
-                    runCatching { spicyMapView.zoomToBoundingBox(bbox, true, (48 * density).roundToInt()) }
+            if (allGeoPts.size >= 2) {
+                val startMarker = Marker(spicyMapView).apply {
+                    position = allGeoPts.first()
+                    title = "START"
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                }
+                val endMarker = Marker(spicyMapView).apply {
+                    position = allGeoPts.last()
+                    title = "FINISH"
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                }
+                previewOverlays.add(startMarker)
+                previewOverlays.add(endMarker)
+                spicyMapView.overlays.add(startMarker)
+                spicyMapView.overlays.add(endMarker)
+
+                spicyMapView.post {
+                    if (!isFinishing && allGeoPts.size >= 2) {
+                        val bbox = BoundingBox.fromGeoPoints(allGeoPts)
+                        runCatching { spicyMapView.zoomToBoundingBox(bbox, true, (48 * density).roundToInt()) }
+                    }
                 }
             }
         }
@@ -515,6 +585,7 @@ class SpicyActivity : AppCompatActivity() {
 
         isSnapping = true
         btnSnapRoads.isEnabled = false
+        btnAutoFit.isEnabled = false
         btnSnapRoads.text = getString(R.string.spicy_btn_snapping)
 
         val lat = center.latitude
@@ -522,6 +593,7 @@ class SpicyActivity : AppCompatActivity() {
         val scale = scaleMeters
         val rot = rotationDeg
         val mode = travelMode
+        val cMode = connectMode
         val strokesCopy = currentStrokes
 
         Thread {
@@ -535,7 +607,8 @@ class SpicyActivity : AppCompatActivity() {
                     centerLon = lon,
                     scaleMeters = scale,
                     rotationDeg = rot,
-                    mode = mode
+                    mode = mode,
+                    connectMode = cMode
                 )
             }.getOrNull()
 
@@ -543,6 +616,7 @@ class SpicyActivity : AppCompatActivity() {
                 isSnapping = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 btnSnapRoads.isEnabled = true
+                btnAutoFit.isEnabled = true
                 btnSnapRoads.text = getString(R.string.spicy_btn_snap)
 
                 if (plan == null) {
@@ -550,6 +624,83 @@ class SpicyActivity : AppCompatActivity() {
                 } else {
                     snappedPlan = plan
                     renderSnappedPlanOnMap(plan)
+                }
+            }
+        }.start()
+    }
+
+    private fun autoFitCurrentShape() {
+        if (isSnapping) return
+        if (currentStrokes.isEmpty()) {
+            Toast.makeText(this, R.string.spicy_need_drawing, Toast.LENGTH_SHORT).show()
+            switchTab(Tab.STUDIO)
+            return
+        }
+        val center = spicyMapView.mapCenter
+        val srcKind = if (isTextMode) "text" else "draw"
+        val srcText = if (isTextMode) etSpicyText.text?.toString()?.trim().orEmpty() else ""
+        val dateStr = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date())
+        val defaultName = if (srcText.isNotEmpty()) srcText else getString(R.string.spicy_default_route_name, dateStr)
+
+        isSnapping = true
+        btnSnapRoads.isEnabled = false
+        btnAutoFit.isEnabled = false
+        btnAutoFit.text = getString(R.string.spicy_btn_autofitting)
+
+        val lat = center.latitude
+        val lon = center.longitude
+        val scale = scaleMeters
+        val rot = rotationDeg
+        val mode = travelMode
+        val cMode = connectMode
+        val strokesCopy = currentStrokes
+
+        Thread {
+            val result = runCatching {
+                SpicyRouteEngine.planRouteAutoFit(
+                    name = defaultName,
+                    strokes = strokesCopy,
+                    sourceKind = srcKind,
+                    sourceText = srcText,
+                    centerLat = lat,
+                    centerLon = lon,
+                    scaleMeters = scale,
+                    rotationDeg = rot,
+                    mode = mode,
+                    connectMode = cMode
+                )
+            }.getOrNull()
+
+            runOnUiThread {
+                isSnapping = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                btnSnapRoads.isEnabled = true
+                btnAutoFit.isEnabled = true
+                btnAutoFit.text = getString(R.string.spicy_btn_autofit)
+
+                if (result == null) {
+                    Toast.makeText(this, R.string.spicy_snap_failed, Toast.LENGTH_LONG).show()
+                } else {
+                    val plan = result.plan
+                    scaleMeters = plan.scaleMeters.coerceIn(150.0, 3000.0)
+                    rotationDeg = plan.rotationDeg.coerceIn(-180f, 180f)
+                    seekScale.progress = (((scaleMeters - 150.0) / 50.0).roundToInt()).coerceIn(0, seekScale.max)
+                    seekRotation.progress = (rotationDeg + 180f).roundToInt().coerceIn(0, seekRotation.max)
+                    updateScaleLabel()
+                    updateRotationLabel()
+                    snappedPlan = plan
+                    spicyMapView.controller.setCenter(GeoPoint(plan.centerLat, plan.centerLon))
+                    renderSnappedPlanOnMap(plan)
+                    Toast.makeText(
+                        this,
+                        getString(
+                            R.string.spicy_autofit_done,
+                            plan.similarityPct,
+                            result.deltaRotDeg.roundToInt(),
+                            (result.scaleRatio * 100.0).roundToInt()
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
         }.start()
@@ -582,6 +733,7 @@ class SpicyActivity : AppCompatActivity() {
     private fun loadSavedPlanToMap(plan: SpicyRoutePlan) {
         snappedPlan = plan
         travelMode = plan.travelMode
+        connectMode = plan.connectMode
         scaleMeters = plan.scaleMeters.coerceIn(150.0, 3000.0)
         rotationDeg = plan.rotationDeg.coerceIn(-180f, 180f)
         seekScale.progress = (((scaleMeters - 150.0) / 50.0).roundToInt()).coerceIn(0, seekScale.max)
@@ -589,6 +741,7 @@ class SpicyActivity : AppCompatActivity() {
         updateScaleLabel()
         updateRotationLabel()
         updateTravelModeVisuals()
+        updateConnectModeVisuals()
         hasCenteredMap = true
         switchTab(Tab.MAP)
         renderSnappedPlanOnMap(plan)

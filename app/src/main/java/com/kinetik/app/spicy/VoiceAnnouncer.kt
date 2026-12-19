@@ -64,6 +64,9 @@ class VoiceAnnouncer(
             SpicyNavigator.VoiceEvent.BackOnRoute -> {
                 locCtx.getString(R.string.spicy_tts_back_on_route)
             }
+            is SpicyNavigator.VoiceEvent.PauseTransfer -> {
+                locCtx.getString(R.string.spicy_tts_pause_transfer, event.completedStroke, event.totalStrokes)
+            }
             SpicyNavigator.VoiceEvent.Arrived -> {
                 locCtx.getString(R.string.spicy_tts_arrived)
             }
@@ -99,6 +102,7 @@ class VoiceAnnouncer(
             ManeuverType.TURN_RIGHT -> "→"
             ManeuverType.SHARP_RIGHT -> "↘"
             ManeuverType.U_TURN -> "↺"
+            ManeuverType.PAUSE_TRANSFER -> "⏸"
             ManeuverType.ARRIVE -> "★"
             ManeuverType.START, ManeuverType.STRAIGHT, null -> "↑"
         }
@@ -111,6 +115,7 @@ class VoiceAnnouncer(
             ManeuverType.TURN_RIGHT -> context.getString(R.string.spicy_turn_right)
             ManeuverType.SHARP_RIGHT -> context.getString(R.string.spicy_turn_sharp_right)
             ManeuverType.U_TURN -> context.getString(R.string.spicy_turn_uturn)
+            ManeuverType.PAUSE_TRANSFER -> context.getString(R.string.spicy_turn_pause_transfer)
             ManeuverType.ARRIVE -> context.getString(R.string.spicy_turn_arrive)
             ManeuverType.START, ManeuverType.STRAIGHT, null -> context.getString(R.string.spicy_turn_straight)
         }

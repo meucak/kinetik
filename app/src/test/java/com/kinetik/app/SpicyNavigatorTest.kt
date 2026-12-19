@@ -88,4 +88,51 @@ class SpicyNavigatorTest {
         assertTrue("Should stay near start (<15%), was ${startSnap.progressPct}%", startSnap.progressPct < 15)
         assertNotNull(startSnap.remainingPath)
     }
+
+    @Test
+    fun pauseTransferEmittedAtStrokeBoundary() {
+        val stroke1 = listOf(
+            GeoCoord(41.0000, 29.0000),
+            GeoCoord(41.0005, 29.0000),
+            GeoCoord(41.0010, 29.0000)
+        )
+        val stroke2 = listOf(
+            GeoCoord(41.0000, 29.0010),
+            GeoCoord(41.0005, 29.0010),
+            GeoCoord(41.0010, 29.0010)
+        )
+        val plan = SpicyRoutePlan(
+            id = 1L,
+            name = "II",
+            createdAtMs = 1L,
+            travelMode = SpicyTravelMode.WALK,
+            sourceKind = "text",
+            sourceText = "II",
+            centerLat = 41.0005,
+            centerLon = 29.0005,
+            scaleMeters = 300.0,
+            rotationDeg = 0f,
+            targetPoints = stroke1 + stroke2,
+            routePoints = stroke1 + stroke2,
+            distanceM = 222.0,
+            estimatedDurationSec = 170L,
+            similarityPct = 95,
+            targetStrokes = listOf(stroke1, stroke2),
+            routeStrokes = listOf(stroke1, stroke2),
+            connectMode = SpicyConnectMode.PAUSE_JUMP
+        )
+        val tracker = SpicyNavTracker.fromPlan(plan)
+        assertTrue(tracker.instructions.any { it.maneuver == ManeuverType.PAUSE_TRANSFER })
+
+        val start = tracker.update(41.0000, 29.0000, 1_000L)
+        assertFalse(start.arrived)
+        val endStroke1 = tracker.update(41.00095, 29.0000, 8_000L)
+        assertTrue(
+            "Expected PauseTransfer voice event, got ${endStroke1.voiceEvent}",
+            endStroke1.voiceEvent is SpicyNavigator.VoiceEvent.PauseTransfer
+        )
+        val ev = endStroke1.voiceEvent as SpicyNavigator.VoiceEvent.PauseTransfer
+        assertEquals(1, ev.completedStroke)
+        assertEquals(2, ev.totalStrokes)
+    }
 }

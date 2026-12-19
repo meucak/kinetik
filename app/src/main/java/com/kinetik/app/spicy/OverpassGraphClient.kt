@@ -10,8 +10,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class GraphNode(
@@ -33,15 +35,62 @@ data class RoadGraph(
 )
 
 object OverpassGraphClient {
-    private const val HTTP_TIMEOUT_MS = 16_000
+    private const val HTTP_TIMEOUT_MS = 20_000
+    private const val CACHE_TTL_MS = 15L * 60L * 1000L
+    private const val MAX_SYNTHETIC_NODES = 6_000
     private const val METERS_PER_DEG_LAT = 111_320.0
-    private const val USER_AGENT = "Kinetik/1.3 (Android)"
+    private const val USER_AGENT = "Kinetik/1.4 (Android)"
 
     private val OVERPASS_MIRRORS = listOf(
         "https://overpass-api.de/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
         "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
     )
+
+    private data class CachedGraph(
+        val mode: SpicyTravelMode,
+        val s: Double,
+        val w: Double,
+        val n: Double,
+        val e: Double,
+        val fetchedAtMs: Long,
+        val graph: RoadGraph
+    )
+
+    private var cachedGraph: CachedGraph? = null
+
+    @Synchronized
+    fun clearCache() {
+        cachedGraph = null
+    }
+
+    @Synchronized
+    private fun getCachedCovering(
+        mode: SpicyTravelMode,
+        s: Double,
+        w: Double,
+        n: Double,
+        e: Double,
+        nowMs: Long
+    ): RoadGraph? {
+        val c = cachedGraph ?: return null
+        if (c.mode != mode || (nowMs - c.fetchedAtMs) > CACHE_TTL_MS) return null
+        return if (c.s <= s && c.w <= w && c.n >= n && c.e >= e) c.graph else null
+    }
+
+    @Synchronized
+    private fun putCached(
+        mode: SpicyTravelMode,
+        s: Double,
+        w: Double,
+        n: Double,
+        e: Double,
+        graph: RoadGraph,
+        nowMs: Long
+    ) {
+        cachedGraph = CachedGraph(mode, s, w, n, e, nowMs, graph)
+    }
 
     private val WALK_FORBIDDEN = setOf(
         "motorway", "motorway_link", "trunk", "trunk_link",
@@ -152,10 +201,91 @@ object OverpassGraphClient {
         return RoadGraph(usedNodes, adj)
     }
 
+    /**
+     * Subdivides long street edges into segments of at most [maxEdgeLenM] so shapes can
+     * snap mid-block rather than jumping exclusively between intersections.
+     * Shares synthetic node IDs across bidirectional pairs while preserving directional multipliers.
+     */
+    fun subdivideLongEdges(graph: RoadGraph, maxEdgeLenM: Double = 35.0): RoadGraph {
+        if (graph.nodes.isEmpty() || graph.adj.isEmpty()) return graph
+        val step = if (graph.nodes.size > 4_000) max(maxEdgeLenM, 60.0) else maxEdgeLenM.coerceAtLeast(15.0)
+
+        val newNodes = HashMap<Long, GraphNode>(graph.nodes.size + 512)
+        newNodes.putAll(graph.nodes)
+        val newAdj = HashMap<Long, MutableList<GraphEdge>>(graph.adj.size + 512)
+
+        // Map (min(u,v), max(u,v), wayId) -> list of synthetic intermediate node IDs in (min -> max) order
+        val chainCache = HashMap<Triple<Long, Long, Long>, List<Long>>()
+        var nextSyntheticId = -1L
+        var addedNodes = 0
+
+        for ((uId, edges) in graph.adj) {
+            val uNode = graph.nodes[uId] ?: continue
+            val outList = newAdj.getOrPut(uId) { ArrayList(edges.size) }
+            for (edge in edges) {
+                val vId = edge.to
+                val vNode = graph.nodes[vId] ?: continue
+                if (edge.lengthM <= step * 1.25 || (addedNodes >= MAX_SYNTHETIC_NODES && !chainCache.containsKey(
+                        Triple(min(uId, vId), max(uId, vId), edge.wayId)
+                    ))
+                ) {
+                    outList.add(edge)
+                    continue
+                }
+
+                val lo = min(uId, vId)
+                val hi = max(uId, vId)
+                val key = Triple(lo, hi, edge.wayId)
+                val forwardIsLoToHi = uId == lo
+
+                var midIds = chainCache[key]
+                if (midIds == null) {
+                    val loNode = if (forwardIsLoToHi) uNode else vNode
+                    val hiNode = if (forwardIsLoToHi) vNode else uNode
+                    val parts = ceil(edge.lengthM / step).toInt().coerceAtLeast(2)
+                    val remainingBudget = MAX_SYNTHETIC_NODES - addedNodes
+                    if (parts - 1 > remainingBudget) {
+                        outList.add(edge)
+                        continue
+                    }
+                    val created = ArrayList<Long>(parts - 1)
+                    for (k in 1 until parts) {
+                        val t = k.toDouble() / parts.toDouble()
+                        val sid = nextSyntheticId--
+                        newNodes[sid] = GraphNode(
+                            id = sid,
+                            lat = loNode.lat + (hiNode.lat - loNode.lat) * t,
+                            lon = loNode.lon + (hiNode.lon - loNode.lon) * t
+                        )
+                        created.add(sid)
+                        addedNodes++
+                    }
+                    chainCache[key] = created
+                    midIds = created
+                }
+
+                val orderedMids = if (forwardIsLoToHi) midIds else midIds.asReversed()
+                val segLen = edge.lengthM / (orderedMids.size + 1).toDouble()
+                val firstMid = orderedMids.first()
+                outList.add(GraphEdge(firstMid, segLen, edge.modeMultiplier, edge.wayId))
+
+                for (idx in 0 until orderedMids.size - 1) {
+                    val a = orderedMids[idx]
+                    val b = orderedMids[idx + 1]
+                    newAdj.getOrPut(a) { ArrayList(2) }.add(GraphEdge(b, segLen, edge.modeMultiplier, edge.wayId))
+                }
+                val lastMid = orderedMids.last()
+                newAdj.getOrPut(lastMid) { ArrayList(2) }.add(GraphEdge(vId, segLen, edge.modeMultiplier, edge.wayId))
+            }
+        }
+        return RoadGraph(newNodes, newAdj)
+    }
+
     fun fetchRoadGraph(
         targetPoints: List<GeoCoord>,
         scaleMeters: Double,
-        mode: SpicyTravelMode
+        mode: SpicyTravelMode,
+        extraPadFactor: Double = 0.35
     ): RoadGraph? {
         if (targetPoints.isEmpty()) return null
         var minLat = Double.POSITIVE_INFINITY
@@ -170,7 +300,21 @@ object OverpassGraphClient {
         }
 
         val midLat = 0.5 * (minLat + maxLat)
-        val padM = max(180.0, scaleMeters * 0.22)
+        val reqPadM = max(180.0, scaleMeters * 0.20)
+        val reqDLat = reqPadM / METERS_PER_DEG_LAT
+        val reqDLon = reqPadM / (METERS_PER_DEG_LAT * cos(Math.toRadians(midLat)).coerceAtLeast(0.1))
+
+        val nowMs = System.currentTimeMillis()
+        getCachedCovering(
+            mode,
+            minLat - reqDLat,
+            minLon - reqDLon,
+            maxLat + reqDLat,
+            maxLon + reqDLon,
+            nowMs
+        )?.let { return it }
+
+        val padM = max(240.0, scaleMeters * extraPadFactor.coerceAtLeast(0.25))
         val dLat = padM / METERS_PER_DEG_LAT
         val dLon = padM / (METERS_PER_DEG_LAT * cos(Math.toRadians(midLat)).coerceAtLeast(0.1))
 
@@ -181,7 +325,7 @@ object OverpassGraphClient {
 
         val query = String.format(
             Locale.US,
-            "[out:json][timeout:16];way[\"highway\"](%.6f,%.6f,%.6f,%.6f);(._;>;);out body;",
+            "[out:json][timeout:20];way[\"highway\"](%.6f,%.6f,%.6f,%.6f);(._;>;);out body;",
             s, w, n, e
         )
         val body = "data=" + URLEncoder.encode(query, "UTF-8")
@@ -190,10 +334,31 @@ object OverpassGraphClient {
             val resp = httpPost(mirror, body) ?: continue
             val graph = runCatching { parseOverpassJson(resp, mode) }.getOrNull()
             if (graph != null && graph.nodes.size >= 4) {
+                putCached(mode, s, w, n, e, graph, System.currentTimeMillis())
                 return graph
             }
         }
         return null
+    }
+
+    fun fetchOsrmFallbackStrokes(
+        strokes: List<List<GeoCoord>>,
+        mode: SpicyTravelMode
+    ): List<List<GeoCoord>>? {
+        val valid = strokes.filter { it.size >= 2 }
+        if (valid.isEmpty()) return null
+        if (valid.size > 6) {
+            val single = fetchOsrmFallbackRoute(valid.flatten(), mode) ?: return null
+            return listOf(single)
+        }
+        val out = ArrayList<List<GeoCoord>>(valid.size)
+        for (st in valid) {
+            val snapped = fetchOsrmFallbackRoute(st, mode)
+            if (snapped != null && snapped.size >= 2) {
+                out.add(snapped)
+            }
+        }
+        return if (out.isEmpty()) null else out
     }
 
     fun fetchOsrmFallbackRoute(

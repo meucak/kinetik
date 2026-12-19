@@ -72,4 +72,54 @@ class SpicyGeometryTest {
         val lower = SpicyGeometry.computeSimilarityPct(line, shifted, 600.0)
         assertTrue("Expected shifted < identical ($lower vs $identical)", lower < identical)
     }
+
+    @Test
+    fun sampleCornerPreservingRetainsSharpCornerVertex() {
+        val corner = GeoCoord(41.0015, 29.0000)
+        val path = listOf(
+            GeoCoord(41.0000, 29.0000),
+            GeoCoord(41.0007, 29.0000),
+            corner,
+            GeoCoord(41.0015, 29.0010),
+            GeoCoord(41.0015, 29.0020)
+        )
+        val samples = SpicyGeometry.sampleCornerPreserving(path, baseStepM = 120.0, cornerAngleDeg = 28.0)
+        assertTrue("Expected corner vertex to be preserved", samples.any {
+            it.isCorner && abs(it.coord.lat - corner.lat) < 1e-6 && abs(it.coord.lon - corner.lon) < 1e-6
+        })
+        assertTrue("Start and end should be corners", samples.first().isCorner && samples.last().isCorner)
+    }
+
+    @Test
+    fun discreteFrechetZeroForIdenticalAndPositiveForDivergent() {
+        val a = listOf(
+            GeoCoord(41.000, 29.000),
+            GeoCoord(41.001, 29.000),
+            GeoCoord(41.002, 29.000)
+        )
+        assertEquals(0.0, SpicyGeometry.discreteFrechetMeters(a, a), 1e-6)
+        val reversed = a.reversed()
+        assertTrue(SpicyGeometry.discreteFrechetMeters(a, reversed) > 100.0)
+    }
+
+    @Test
+    fun recommendedMinScaleIncreasesWithComplexity() {
+        val simple = listOf(listOf(NormPoint(0.2f, 0.2f), NormPoint(0.8f, 0.2f)))
+        val complex = SingleStrokeFont.textToStrokes("SELAM")
+        val simpleMin = SpicyGeometry.recommendedMinScaleMeters(simple)
+        val complexMin = SpicyGeometry.recommendedMinScaleMeters(complex)
+        assertTrue("Expected complex text min scale ($complexMin) > simple line ($simpleMin)", complexMin > simpleMin)
+    }
+
+    @Test
+    fun orderStrokesGreedyMinimizesTransferWithoutMerging() {
+        val s1 = listOf(GeoCoord(41.000, 29.000), GeoCoord(41.001, 29.000))
+        val sFar = listOf(GeoCoord(41.000, 29.010), GeoCoord(41.001, 29.010))
+        val sNearReversed = listOf(GeoCoord(41.001, 29.003), GeoCoord(41.001, 29.001))
+        val ordered = SpicyGeometry.orderStrokesGreedy(listOf(s1, sFar, sNearReversed))
+        assertEquals(3, ordered.size)
+        // Second stroke should be sNearReversed flipped so it starts at (41.001, 29.001)
+        assertEquals(29.001, ordered[1].first().lon, 1e-6)
+        assertEquals(29.003, ordered[1].last().lon, 1e-6)
+    }
 }

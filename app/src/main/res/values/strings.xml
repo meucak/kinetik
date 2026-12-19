@@ -171,10 +171,16 @@
     <string name="spicy_need_drawing">Please draw a shape or enter text first.</string>
     <string name="spicy_mode_walk">WALK</string>
     <string name="spicy_mode_bike">BIKE</string>
+    <string name="spicy_connect_pause">PAUSE-JUMP</string>
+    <string name="spicy_connect_continuous">CONTINUOUS</string>
     <string name="spicy_scale_label">SCALE · %d m</string>
     <string name="spicy_rot_label">ROTATE · %d°</string>
     <string name="spicy_btn_snap">SNAP TO STREETS</string>
     <string name="spicy_btn_snapping">SNAPPING…</string>
+    <string name="spicy_btn_autofit">AUTO-FIT</string>
+    <string name="spicy_btn_autofitting">OPTIMIZING…</string>
+    <string name="spicy_autofit_done">Best fit: %1$d%% (rot %2$+d°, scale %3$d%%)</string>
+    <string name="spicy_scale_too_small_hint">Scale is small for this shape. Recommended min: %d m.</string>
     <string name="spicy_btn_save">SAVE</string>
     <string name="spicy_btn_start_nav">START NAV</string>
     <string name="spicy_snap_failed">Could not snap route to streets. Try panning/scaling or check internet.</string>
@@ -214,11 +220,13 @@
     <string name="spicy_turn_right">Turn right</string>
     <string name="spicy_turn_sharp_right">Sharp right</string>
     <string name="spicy_turn_uturn">Make a U-turn</string>
+    <string name="spicy_turn_pause_transfer">Pause · next stroke</string>
     <string name="spicy_turn_arrive">Arrive at finish</string>
     <string name="spicy_tts_pre_turn">In %1$d meters, %2$s</string>
     <string name="spicy_tts_turn_now">Now, %s</string>
     <string name="spicy_tts_off_route">Off route by %d meters</string>
     <string name="spicy_tts_back_on_route">Back on route</string>
+    <string name="spicy_tts_pause_transfer">Stroke %1$d of %2$d complete. Pause recording and move to next start.</string>
     <string name="spicy_tts_arrived">Route complete</string>
     <string name="spicy_tts_enabled_msg">Voice guidance enabled</string>
 </resources>

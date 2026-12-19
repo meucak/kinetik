@@ -12,6 +12,7 @@ object SpicyNavigator {
         data class TurnNow(val maneuver: ManeuverType) : VoiceEvent()
         data class OffRoute(val distM: Int) : VoiceEvent()
         data object BackOnRoute : VoiceEvent()
+        data class PauseTransfer(val completedStroke: Int, val totalStrokes: Int) : VoiceEvent()
         data object Arrived : VoiceEvent()
     }
 
@@ -41,15 +42,25 @@ object SpicyNavigator {
         return cum
     }
 
-    fun generateInstructions(routePoints: List<GeoCoord>): List<NavInstruction> {
+    fun generateInstructions(
+        routePoints: List<GeoCoord>,
+        strokeBreakIndices: Set<Int> = emptySet()
+    ): List<NavInstruction> {
         if (routePoints.size < 2) return emptyList()
         val cum = computeCumulativeDistances(routePoints)
         val out = ArrayList<NavInstruction>()
 
         for (i in 1 until routePoints.size - 1) {
+            val cur = routePoints[i]
+            if (i in strokeBreakIndices) {
+                out.add(NavInstruction(i, ManeuverType.PAUSE_TRANSFER, 0.0, cum[i], cur.lat, cur.lon))
+                continue
+            }
+            if ((i - 1) in strokeBreakIndices || (i + 1) in strokeBreakIndices) {
+                continue
+            }
             val prevAnchor = findPointAtOffset(routePoints, cum, i, -15.0)
             val nextAnchor = findPointAtOffset(routePoints, cum, i, +15.0)
-            val cur = routePoints[i]
             if (SpeedFilter.haversineMeters(prevAnchor.lat, prevAnchor.lon, cur.lat, cur.lon) < 4.0 ||
                 SpeedFilter.haversineMeters(cur.lat, cur.lon, nextAnchor.lat, nextAnchor.lon) < 4.0
             ) {
@@ -61,7 +72,7 @@ object SpicyNavigator {
             val maneuver = classifyTurn(turn) ?: continue
 
             val prev = out.lastOrNull()
-            if (prev != null && (cum[i] - prev.distFromStartM) < 18.0) {
+            if (prev != null && prev.maneuver != ManeuverType.PAUSE_TRANSFER && (cum[i] - prev.distFromStartM) < 18.0) {
                 // Keep the sharper turn inside a short intersection cluster
                 if (abs(turn) > abs(prev.turnAngleDeg)) {
                     out[out.size - 1] = NavInstruction(i, maneuver, turn, cum[i], cur.lat, cur.lon)
@@ -124,11 +135,32 @@ object SpicyNavigator {
 
 class SpicyNavTracker(
     val routePoints: List<GeoCoord>,
-    val mode: SpicyTravelMode
+    val mode: SpicyTravelMode,
+    val strokeBreakIndices: Set<Int> = emptySet()
 ) {
     private val cumDistM = SpicyNavigator.computeCumulativeDistances(routePoints)
     val totalDistM: Double = cumDistM.lastOrNull() ?: 0.0
-    val instructions: List<NavInstruction> = SpicyNavigator.generateInstructions(routePoints)
+    val instructions: List<NavInstruction> = SpicyNavigator.generateInstructions(routePoints, strokeBreakIndices)
+    private val orderedBreakIndices: List<Int> = strokeBreakIndices.sorted()
+    private val totalStrokes: Int = orderedBreakIndices.size + 1
+
+    companion object {
+        fun fromPlan(plan: SpicyRoutePlan): SpicyNavTracker {
+            val strokes = plan.routeStrokes.filter { it.size >= 2 }
+            if (strokes.size <= 1) {
+                return SpicyNavTracker(plan.routePoints, plan.travelMode, emptySet())
+            }
+            val breaks = HashSet<Int>(strokes.size - 1)
+            val flattened = ArrayList<GeoCoord>(strokes.sumOf { it.size })
+            for (s in strokes.indices) {
+                flattened.addAll(strokes[s])
+                if (s < strokes.lastIndex) {
+                    breaks.add(flattened.lastIndex)
+                }
+            }
+            return SpicyNavTracker(flattened, plan.travelMode, breaks)
+        }
+    }
 
     private val offRouteThresholdM = if (mode == SpicyTravelMode.BIKE) 45.0 else 35.0
     private val preTurnDistM = if (mode == SpicyTravelMode.BIKE) 90.0 else 55.0
@@ -259,7 +291,13 @@ class SpicyNavTracker(
             voiceEvent = SpicyNavigator.VoiceEvent.Arrived
         } else if (!arrived && !offRoute && nextInstr != null && nextInstr.maneuver != ManeuverType.ARRIVE && voiceEvent == null) {
             val idxKey = nextInstr.routePointIndex
-            if (distToNextTurnM <= turnNowDistM && turnNowAnnounced.add(idxKey)) {
+            if (nextInstr.maneuver == ManeuverType.PAUSE_TRANSFER) {
+                if (distToNextTurnM <= turnNowDistM && turnNowAnnounced.add(idxKey)) {
+                    preTurnAnnounced.add(idxKey)
+                    val completedNum = (orderedBreakIndices.indexOf(idxKey) + 1).coerceAtLeast(1)
+                    voiceEvent = SpicyNavigator.VoiceEvent.PauseTransfer(completedNum, totalStrokes)
+                }
+            } else if (distToNextTurnM <= turnNowDistM && turnNowAnnounced.add(idxKey)) {
                 preTurnAnnounced.add(idxKey)
                 voiceEvent = SpicyNavigator.VoiceEvent.TurnNow(nextInstr.maneuver)
             } else if (distToNextTurnM <= preTurnDistM && distToNextTurnM > turnNowDistM && preTurnAnnounced.add(idxKey)) {

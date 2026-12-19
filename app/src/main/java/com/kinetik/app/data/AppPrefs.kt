@@ -76,6 +76,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getString(KEY_SPICY_TRAVEL_MODE, "walk") ?: "walk"
         set(value) = prefs.edit().putString(KEY_SPICY_TRAVEL_MODE, value).apply()
 
+    var spicyConnectModeKey: String
+        get() = prefs.getString(KEY_SPICY_CONNECT_MODE, "pause_jump") ?: "pause_jump"
+        set(value) = prefs.edit().putString(KEY_SPICY_CONNECT_MODE, value).apply()
+
     var activeSessionCustomTitle: String
         get() = prefs.getString(KEY_ACTIVE_SESSION_CUSTOM_TITLE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_ACTIVE_SESSION_CUSTOM_TITLE, value).apply()
@@ -98,6 +102,7 @@ class AppPrefs(context: Context) {
         private const val KEY_BATTERY_OPT_PROMPT_DISMISSED = "battery_opt_prompt_dismissed"
         private const val KEY_SPICY_VOICE_ENABLED = "spicy_voice_enabled"
         private const val KEY_SPICY_TRAVEL_MODE = "spicy_travel_mode"
+        private const val KEY_SPICY_CONNECT_MODE = "spicy_connect_mode"
         private const val KEY_ACTIVE_SESSION_CUSTOM_TITLE = "active_session_custom_title"
     }
 }

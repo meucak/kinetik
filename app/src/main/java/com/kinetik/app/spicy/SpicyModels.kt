@@ -18,6 +18,16 @@ enum class SpicyTravelMode(val key: String) {
     }
 }
 
+enum class SpicyConnectMode(val key: String) {
+    PAUSE_JUMP("pause_jump"),
+    CONTINUOUS("continuous");
+
+    companion object {
+        fun fromKey(key: String?): SpicyConnectMode =
+            entries.firstOrNull { it.key == key } ?: PAUSE_JUMP
+    }
+}
+
 enum class SpicyNavViewMode {
     STANDARD,
     MOUNT,
@@ -44,6 +54,7 @@ enum class ManeuverType {
     TURN_RIGHT,
     SHARP_RIGHT,
     U_TURN,
+    PAUSE_TRANSFER,
     ARRIVE
 }
 
@@ -74,11 +85,15 @@ data class SpicyRoutePlan(
     val similarityPct: Int,
     val routingSource: String = "OSM",
     val runCount: Int = 0,
-    val lastRunAtMs: Long? = null
+    val lastRunAtMs: Long? = null,
+    val targetStrokes: List<List<GeoCoord>> = if (targetPoints.size >= 2) listOf(targetPoints) else emptyList(),
+    val routeStrokes: List<List<GeoCoord>> = if (routePoints.size >= 2) listOf(routePoints) else emptyList(),
+    val connectMode: SpicyConnectMode = if (routeStrokes.size > 1) SpicyConnectMode.PAUSE_JUMP else SpicyConnectMode.CONTINUOUS
 )
 
 object SpicyRouteCodec {
     private const val MAGIC = 0x53504331 // "SPC1"
+    private const val MAGIC_V2 = 0x53504332 // "SPC2" (multi-stroke)
     private const val SCALE = 1_000_000.0
 
     fun encodeCoords(coords: List<GeoCoord>): ByteArray {
@@ -86,40 +101,87 @@ object SpicyRouteCodec {
         GZIPOutputStream(baos).use { gz ->
             DataOutputStream(gz).use { dos ->
                 dos.writeInt(MAGIC)
-                dos.writeInt(coords.size)
-                var prevLatE6 = 0
-                var prevLonE6 = 0
-                for (c in coords) {
-                    val latE6 = (c.lat * SCALE).roundToInt()
-                    val lonE6 = (c.lon * SCALE).roundToInt()
-                    writeSignedVarInt(dos, latE6 - prevLatE6)
-                    writeSignedVarInt(dos, lonE6 - prevLonE6)
-                    prevLatE6 = latE6
-                    prevLonE6 = lonE6
+                writeCoordList(dos, coords)
+            }
+        }
+        return baos.toByteArray()
+    }
+
+    fun encodeStrokes(strokes: List<List<GeoCoord>>): ByteArray {
+        val valid = strokes.filter { it.size >= 2 }
+        if (valid.size == 1) return encodeCoords(valid[0])
+        val totalPts = valid.sumOf { it.size }
+        val baos = ByteArrayOutputStream(totalPts * 6 + valid.size * 4 + 16)
+        GZIPOutputStream(baos).use { gz ->
+            DataOutputStream(gz).use { dos ->
+                dos.writeInt(MAGIC_V2)
+                dos.writeInt(valid.size)
+                for (st in valid) {
+                    writeCoordList(dos, st)
                 }
             }
         }
         return baos.toByteArray()
     }
 
-    fun decodeCoords(blob: ByteArray): List<GeoCoord> {
+    fun decodeStrokes(blob: ByteArray): List<List<GeoCoord>> {
         if (blob.isEmpty()) return emptyList()
         return GZIPInputStream(ByteArrayInputStream(blob)).use { gz ->
             DataInputStream(gz).use { dis ->
-                val magic = dis.readInt()
-                require(magic == MAGIC) { "Invalid spicy route codec magic: $magic" }
-                val count = dis.readInt()
-                val out = ArrayList<GeoCoord>(count.coerceAtLeast(0))
-                var latE6 = 0
-                var lonE6 = 0
-                for (i in 0 until count) {
-                    latE6 += readSignedVarInt(dis)
-                    lonE6 += readSignedVarInt(dis)
-                    out.add(GeoCoord(latE6 / SCALE, lonE6 / SCALE))
+                when (val magic = dis.readInt()) {
+                    MAGIC -> {
+                        val coords = readCoordList(dis)
+                        if (coords.isEmpty()) emptyList() else listOf(coords)
+                    }
+                    MAGIC_V2 -> {
+                        val strokeCount = dis.readInt().coerceAtLeast(0)
+                        val out = ArrayList<List<GeoCoord>>(strokeCount)
+                        for (s in 0 until strokeCount) {
+                            val coords = readCoordList(dis)
+                            if (coords.isNotEmpty()) out.add(coords)
+                        }
+                        out
+                    }
+                    else -> throw IllegalArgumentException("Invalid spicy route codec magic: $magic")
                 }
-                out
             }
         }
+    }
+
+    fun decodeCoords(blob: ByteArray): List<GeoCoord> {
+        val strokes = decodeStrokes(blob)
+        return when (strokes.size) {
+            0 -> emptyList()
+            1 -> strokes[0]
+            else -> strokes.flatten()
+        }
+    }
+
+    private fun writeCoordList(dos: DataOutputStream, coords: List<GeoCoord>) {
+        dos.writeInt(coords.size)
+        var prevLatE6 = 0
+        var prevLonE6 = 0
+        for (c in coords) {
+            val latE6 = (c.lat * SCALE).roundToInt()
+            val lonE6 = (c.lon * SCALE).roundToInt()
+            writeSignedVarInt(dos, latE6 - prevLatE6)
+            writeSignedVarInt(dos, lonE6 - prevLonE6)
+            prevLatE6 = latE6
+            prevLonE6 = lonE6
+        }
+    }
+
+    private fun readCoordList(dis: DataInputStream): List<GeoCoord> {
+        val count = dis.readInt().coerceAtLeast(0)
+        val out = ArrayList<GeoCoord>(count)
+        var latE6 = 0
+        var lonE6 = 0
+        for (i in 0 until count) {
+            latE6 += readSignedVarInt(dis)
+            lonE6 += readSignedVarInt(dis)
+            out.add(GeoCoord(latE6 / SCALE, lonE6 / SCALE))
+        }
+        return out
     }
 
     private fun writeSignedVarInt(dos: DataOutputStream, value: Int) {

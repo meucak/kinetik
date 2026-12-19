@@ -27,6 +27,27 @@ class SpicyRoutePersistenceTest {
     }
 
     @Test
+    fun codecV2MultiStrokeRoundTripAndLegacyCompat() {
+        val s1 = listOf(GeoCoord(41.000, 29.000), GeoCoord(41.001, 29.000))
+        val s2 = listOf(GeoCoord(41.000, 29.003), GeoCoord(41.001, 29.003), GeoCoord(41.002, 29.004))
+        val v2Blob = SpicyRouteCodec.encodeStrokes(listOf(s1, s2))
+        val decodedStrokes = SpicyRouteCodec.decodeStrokes(v2Blob)
+        assertEquals(2, decodedStrokes.size)
+        assertEquals(2, decodedStrokes[0].size)
+        assertEquals(3, decodedStrokes[1].size)
+        assertEquals(s2[2].lon, decodedStrokes[1][2].lon, 1e-5)
+
+        val flattened = SpicyRouteCodec.decodeCoords(v2Blob)
+        assertEquals(5, flattened.size)
+
+        // Legacy SPC1 blob decodes as single-stroke list
+        val v1Blob = SpicyRouteCodec.encodeCoords(s1)
+        val legacyStrokes = SpicyRouteCodec.decodeStrokes(v1Blob)
+        assertEquals(1, legacyStrokes.size)
+        assertEquals(2, legacyStrokes[0].size)
+    }
+
+    @Test
     fun sqliteMigrationV2ToV3PreservesTripsAndSupportsSpicyCrud() {
         DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
             conn.createStatement().use { st ->
