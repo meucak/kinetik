@@ -229,4 +229,31 @@
     <string name="spicy_tts_pause_transfer">%1$d. çizgi bitti. Kaydı duraklatıp %2$d çizgiden sonrakinin başına geç.</string>
     <string name="spicy_tts_arrived">Rota tamamlandı</string>
     <string name="spicy_tts_enabled_msg">Sesli yönlendirme açıldı</string>
+
+    <!-- NFC Modu & Kart Yazdırıcı -->
+    <string name="section_nfc">NFC TETİKLEYİCİ</string>
+    <string name="setting_nfc_mode">NFC modu (okutunca başlat/bitir)</string>
+    <string name="setting_nfc_auto_save">Bütün NFC kayıtlarını otomatik kaydet</string>
+    <string name="btn_write_nfc_card">NFC KART YAZDIR</string>
+    <string name="nfc_write_dialog_title">NFC Kart Hazırla</string>
+    <string name="nfc_write_dialog_label">ARABİRİM · NDEF + AAR</string>
+    <string name="nfc_write_waiting">Sıfır veya yazılabilir bir NFC kartını telefonun arkasına yaklaştır…</string>
+    <string name="nfc_write_hint">Kart kilitlenmez; istediğin zaman yeniden yazabilirsin. Okutunca yalnızca arka plan kaydı başlar/biter.</string>
+    <string name="nfc_write_in_progress">Kart yazılıyor…</string>
+    <string name="nfc_write_success">✓ Kart hazır! Okutarak arka plan kaydını başlatıp bitirebilirsin.</string>
+    <string name="nfc_write_read_only">Bu kart salt okunur (kilitli), yazılamıyor.</string>
+    <string name="nfc_write_too_small">Kart kapasitesi yetersiz (%1$d / %2$d byte).</string>
+    <string name="nfc_write_unsupported">Bu kart NDEF formatını desteklemiyor.</string>
+    <string name="nfc_write_failed">Yazma hatası: %s</string>
+    <string name="nfc_write_close">KAPAT</string>
+    <string name="nfc_not_supported">Bu cihazda NFC donanımı yok.</string>
+    <string name="nfc_disabled_title">NFC Kapalı</string>
+    <string name="nfc_disabled_msg">Kart yazdırmak için önce telefonun NFC özelliğini açmalısın.</string>
+    <string name="nfc_open_settings">AYARLARI AÇ</string>
+    <string name="nfc_mode_disabled_toast">NFC modu kapalı</string>
+    <string name="nfc_need_location_perm">NFC ile başlatmak için konum izni gerekli</string>
+    <string name="nfc_started_toast">NFC: Arka plan kaydı başlatıldı</string>
+    <string name="nfc_stopped_saved_toast">NFC: Kayıt bitti ve Flight Reports\'a kaydedildi</string>
+    <string name="nfc_stopped_toast">NFC: Kayıt durduruldu</string>
+    <string name="nfc_start_failed_toast">Arka plan kaydı başlatılamadı, Kinetik açılıyor</string>
 </resources>

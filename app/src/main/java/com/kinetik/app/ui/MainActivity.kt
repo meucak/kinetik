@@ -9,11 +9,13 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
+import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
@@ -49,6 +51,7 @@ import com.kinetik.app.tracking.RouteGapResolver
 import com.kinetik.app.tracking.SpeedFilter
 import com.kinetik.app.tracking.TrackingBus
 import com.kinetik.app.tracking.TrackingService
+import com.kinetik.app.nfc.NfcCardWriter
 import com.kinetik.app.spicy.SpicyActivity
 import com.kinetik.app.spicy.SpicyRouteRepository
 import com.kinetik.app.update.AppUpdater
@@ -120,6 +123,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSeg1km: Button
     private lateinit var swAutoPause: SwitchCompat
     private lateinit var swKeepScreenOn: SwitchCompat
+    private lateinit var swNfcMode: SwitchCompat
+    private lateinit var swNfcAutoSave: SwitchCompat
+    private lateinit var btnWriteNfcCard: Button
+    private var nfcAdapter: NfcAdapter? = null
+    private var nfcWriteDialog: AlertDialog? = null
+    private var isNfcReaderActive = false
+    @Volatile
+    private var isNfcWriteBusy = false
     private lateinit var tvCacheUsage: TextView
     private lateinit var tvDrawerVersion: TextView
     private lateinit var tvBatteryStatus: TextView
@@ -264,6 +275,7 @@ class MainActivity : AppCompatActivity() {
             smoothingProfile = prefs.smoothingProfile
         )
         TrackingService.recoverOrphanedTripIfAny(this)
+        nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
         bindViews()
         setupMap()
@@ -287,6 +299,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         isResumedState = false
+        stopNfcReaderMode()
+        nfcWriteDialog?.dismiss()
+        nfcWriteDialog = null
         syncPreviewGps(shouldRun = false)
         TrackingBus.removeListener(stateListener)
         TrackingBus.removeTripFinishedListener(tripFinishedListener)
@@ -345,6 +360,9 @@ class MainActivity : AppCompatActivity() {
         btnSeg1km = findViewById(R.id.btnSeg1km)
         swAutoPause = findViewById(R.id.swAutoPause)
         swKeepScreenOn = findViewById(R.id.swKeepScreenOn)
+        swNfcMode = findViewById(R.id.swNfcMode)
+        swNfcAutoSave = findViewById(R.id.swNfcAutoSave)
+        btnWriteNfcCard = findViewById(R.id.btnWriteNfcCard)
         tvCacheUsage = findViewById(R.id.tvCacheUsage)
         tvDrawerVersion = findViewById(R.id.tvDrawerVersion)
         tvBatteryStatus = findViewById(R.id.tvBatteryStatus)
@@ -436,6 +454,21 @@ class MainActivity : AppCompatActivity() {
         swKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
             prefs.keepScreenOnMount = isChecked
             updateMountScreenFlag()
+        }
+
+        swNfcMode.isChecked = prefs.nfcModeEnabled
+        swNfcAutoSave.isChecked = prefs.nfcAutoSaveEnabled
+        syncNfcControlsUi()
+        swNfcMode.setOnCheckedChangeListener { _, isChecked ->
+            prefs.nfcModeEnabled = isChecked
+            syncNfcControlsUi()
+        }
+        swNfcAutoSave.setOnCheckedChangeListener { _, isChecked ->
+            prefs.nfcAutoSaveEnabled = isChecked
+        }
+        btnWriteNfcCard.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.START)
+            showNfcWriteDialog()
         }
 
         findViewById<Button>(R.id.btnClearCache).setOnClickListener {
@@ -899,6 +932,108 @@ class MainActivity : AppCompatActivity() {
         btnSeg5.isSelected = mode == SegmentMode.FIVE_ZONES
         btnSeg2km.isSelected = mode == SegmentMode.FIXED_2KM
         btnSeg1km.isSelected = mode == SegmentMode.FIXED_1KM
+
+        syncNfcControlsUi()
+    }
+
+    private fun syncNfcControlsUi() {
+        val enabled = prefs.nfcModeEnabled
+        swNfcMode.isChecked = enabled
+        swNfcAutoSave.isChecked = prefs.nfcAutoSaveEnabled
+        swNfcAutoSave.isEnabled = enabled
+        swNfcAutoSave.alpha = if (enabled) 1f else 0.45f
+    }
+
+    private fun showNfcWriteDialog() {
+        val adapter = nfcAdapter
+        if (adapter == null) {
+            Toast.makeText(this, R.string.nfc_not_supported, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!adapter.isEnabled) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.nfc_disabled_title)
+                .setMessage(R.string.nfc_disabled_msg)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.nfc_open_settings) { _, _ ->
+                    runCatching { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+                }
+                .show()
+            return
+        }
+
+        val view = LayoutInflater.from(this).inflate(R.layout.dialog_nfc_write, null)
+        val tvStatus = view.findViewById<TextView>(R.id.tvNfcWriteStatus)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.nfc_write_dialog_title)
+            .setView(view)
+            .setPositiveButton(R.string.nfc_write_close, null)
+            .create()
+
+        dialog.setOnDismissListener {
+            stopNfcReaderMode()
+            nfcWriteDialog = null
+        }
+        nfcWriteDialog = dialog
+        dialog.show()
+
+        isNfcReaderActive = true
+        val flags = NfcAdapter.FLAG_READER_NFC_A or
+            NfcAdapter.FLAG_READER_NFC_B or
+            NfcAdapter.FLAG_READER_NFC_F or
+            NfcAdapter.FLAG_READER_NFC_V
+        adapter.enableReaderMode(this, { tag ->
+            if (isNfcWriteBusy) return@enableReaderMode
+            isNfcWriteBusy = true
+            runOnUiThread {
+                tvStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_gold))
+                tvStatus.setText(R.string.nfc_write_in_progress)
+            }
+            Thread {
+                val result = NfcCardWriter.writeToggleTag(tag, packageName)
+                runOnUiThread {
+                    isNfcWriteBusy = false
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    when (result) {
+                        is NfcCardWriter.WriteResult.Success -> {
+                            prefs.lastNfcTriggerMs = System.currentTimeMillis()
+                            prefs.nfcModeEnabled = true
+                            syncNfcControlsUi()
+                            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.nominal_green))
+                            tvStatus.setText(R.string.nfc_write_success)
+                        }
+                        is NfcCardWriter.WriteResult.ReadOnly -> {
+                            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.critical_red))
+                            tvStatus.setText(R.string.nfc_write_read_only)
+                        }
+                        is NfcCardWriter.WriteResult.TooSmall -> {
+                            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.critical_red))
+                            tvStatus.text = getString(
+                                R.string.nfc_write_too_small,
+                                result.maxBytes,
+                                result.neededBytes
+                            )
+                        }
+                        is NfcCardWriter.WriteResult.Unsupported -> {
+                            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.critical_red))
+                            tvStatus.setText(R.string.nfc_write_unsupported)
+                        }
+                        is NfcCardWriter.WriteResult.Failed -> {
+                            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.critical_red))
+                            tvStatus.text = getString(R.string.nfc_write_failed, result.message)
+                        }
+                    }
+                }
+            }.start()
+        }, flags, null)
+    }
+
+    private fun stopNfcReaderMode() {
+        if (!isNfcReaderActive) return
+        isNfcReaderActive = false
+        isNfcWriteBusy = false
+        runCatching { nfcAdapter?.disableReaderMode(this) }
     }
 
     private fun showCalibrationDialog() {

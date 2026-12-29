@@ -84,6 +84,22 @@ class AppPrefs(context: Context) {
         get() = prefs.getString(KEY_ACTIVE_SESSION_CUSTOM_TITLE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_ACTIVE_SESSION_CUSTOM_TITLE, value).apply()
 
+    var nfcModeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NFC_MODE_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_NFC_MODE_ENABLED, value).apply()
+
+    var nfcAutoSaveEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NFC_AUTO_SAVE_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_NFC_AUTO_SAVE_ENABLED, value).apply()
+
+    var activeSessionFromNfc: Boolean
+        get() = prefs.getBoolean(KEY_ACTIVE_SESSION_FROM_NFC, false)
+        set(value) = prefs.edit().putBoolean(KEY_ACTIVE_SESSION_FROM_NFC, value).apply()
+
+    var lastNfcTriggerMs: Long
+        get() = prefs.getLong(KEY_LAST_NFC_TRIGGER_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_NFC_TRIGGER_MS, value).apply()
+
     companion object {
         private const val KEY_SEGMENT_MODE = "segment_mode"
         private const val KEY_AUTO_PAUSE = "auto_pause"
@@ -104,5 +120,9 @@ class AppPrefs(context: Context) {
         private const val KEY_SPICY_TRAVEL_MODE = "spicy_travel_mode"
         private const val KEY_SPICY_CONNECT_MODE = "spicy_connect_mode"
         private const val KEY_ACTIVE_SESSION_CUSTOM_TITLE = "active_session_custom_title"
+        private const val KEY_NFC_MODE_ENABLED = "nfc_mode_enabled"
+        private const val KEY_NFC_AUTO_SAVE_ENABLED = "nfc_auto_save_enabled"
+        private const val KEY_ACTIVE_SESSION_FROM_NFC = "active_session_from_nfc"
+        private const val KEY_LAST_NFC_TRIGGER_MS = "last_nfc_trigger_ms"
     }
 }

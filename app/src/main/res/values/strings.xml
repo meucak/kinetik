@@ -229,4 +229,31 @@
     <string name="spicy_tts_pause_transfer">Stroke %1$d of %2$d complete. Pause recording and move to next start.</string>
     <string name="spicy_tts_arrived">Route complete</string>
     <string name="spicy_tts_enabled_msg">Voice guidance enabled</string>
+
+    <!-- NFC Mode & Card Writer -->
+    <string name="section_nfc">NFC TRIGGER</string>
+    <string name="setting_nfc_mode">NFC mode (tap to start/stop)</string>
+    <string name="setting_nfc_auto_save">Auto-save all NFC recordings</string>
+    <string name="btn_write_nfc_card">WRITE NFC CARD</string>
+    <string name="nfc_write_dialog_title">Prepare NFC Card</string>
+    <string name="nfc_write_dialog_label">INTERFACE · NDEF + AAR</string>
+    <string name="nfc_write_waiting">Hold a blank or writable NFC card near the back of your phone…</string>
+    <string name="nfc_write_hint">The card is never locked and can be rewritten anytime. Tapping only starts/stops background recording.</string>
+    <string name="nfc_write_in_progress">Writing card…</string>
+    <string name="nfc_write_success">✓ Card ready! Tap anytime to start or stop background recording.</string>
+    <string name="nfc_write_read_only">This card is read-only (locked) and cannot be written.</string>
+    <string name="nfc_write_too_small">Card capacity too small (%1$d / %2$d bytes).</string>
+    <string name="nfc_write_unsupported">This card does not support NDEF.</string>
+    <string name="nfc_write_failed">Write failed: %s</string>
+    <string name="nfc_write_close">CLOSE</string>
+    <string name="nfc_not_supported">This device has no NFC hardware.</string>
+    <string name="nfc_disabled_title">NFC Disabled</string>
+    <string name="nfc_disabled_msg">Enable NFC in system settings before writing a card.</string>
+    <string name="nfc_open_settings">OPEN SETTINGS</string>
+    <string name="nfc_mode_disabled_toast">NFC mode is off</string>
+    <string name="nfc_need_location_perm">Location permission is required for NFC start</string>
+    <string name="nfc_started_toast">NFC: Background recording started</string>
+    <string name="nfc_stopped_saved_toast">NFC: Recording stopped &amp; saved to Flight Reports</string>
+    <string name="nfc_stopped_toast">NFC: Recording stopped</string>
+    <string name="nfc_start_failed_toast">Could not start in background, opening Kinetik</string>
 </resources>

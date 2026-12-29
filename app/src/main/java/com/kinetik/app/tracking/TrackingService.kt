@@ -313,9 +313,14 @@ class TrackingService : Service() {
             return START_STICKY
         }
         when (intent.action) {
-            ACTION_START -> startRecording(intent.getStringExtra(EXTRA_CUSTOM_TITLE))
+            ACTION_START -> startRecording(
+                customTitle = intent.getStringExtra(EXTRA_CUSTOM_TITLE),
+                fromNfc = intent.getBooleanExtra(EXTRA_FROM_NFC, false)
+            )
             ACTION_TOGGLE_PAUSE -> togglePause()
-            ACTION_STOP -> stopAndSave()
+            ACTION_STOP -> stopAndSave(
+                stoppedFromNfc = intent.getBooleanExtra(EXTRA_FROM_NFC, false)
+            )
             ACTION_REFRESH_SETTINGS -> {
                 if (status != RecordStatus.IDLE) {
                     syncSpeedFilterConfig()
@@ -350,7 +355,7 @@ class TrackingService : Service() {
         super.onDestroy()
     }
 
-    private fun startRecording(customTitle: String? = null) {
+    private fun startRecording(customTitle: String? = null, fromNfc: Boolean = false) {
         if (status != RecordStatus.IDLE) return
 
         val hasFine = ContextCompat.checkSelfPermission(
@@ -387,6 +392,7 @@ class TrackingService : Service() {
         prefs.activeSessionStartedAtMs = now
         prefs.activeSessionBatteryStartPct = tripBatteryStartPct ?: -1
         prefs.activeSessionCustomTitle = customTitle?.trim().orEmpty()
+        prefs.activeSessionFromNfc = fromNfc
 
         motionSensorGate.setOrientationEnabled(true)
         motionSensorGate.start()
@@ -502,7 +508,7 @@ class TrackingService : Service() {
         updateNotification()
     }
 
-    private fun stopAndSave() {
+    private fun stopAndSave(stoppedFromNfc: Boolean = false) {
         if (status == RecordStatus.IDLE) {
             stopSelf()
             return
@@ -538,7 +544,7 @@ class TrackingService : Service() {
             } else {
                 locCtx.getString(R.string.default_trip_title, dateStr)
             }
-            savedId = repo.saveFinishedTrip(
+            val id = repo.saveFinishedTrip(
                 points = recordedPoints.toList(),
                 startedAtMs = tripStartedAtMs,
                 endedAtMs = now,
@@ -551,6 +557,11 @@ class TrackingService : Service() {
                 batteryStartPct = tripBatteryStartPct,
                 batteryEndPct = batteryEndPct
             )
+            val shouldAutoSavePermanent = (prefs.activeSessionFromNfc || stoppedFromNfc) && prefs.nfcAutoSaveEnabled
+            if (id > 0L && shouldAutoSavePermanent) {
+                repo.setFlightReport(id, true)
+            }
+            savedId = id
         }
 
         if (recoveryFile.exists()) recoveryFile.delete()
@@ -559,6 +570,7 @@ class TrackingService : Service() {
         prefs.activeSessionStartedAtMs = 0L
         prefs.activeSessionBatteryStartPct = -1
         prefs.activeSessionCustomTitle = ""
+        prefs.activeSessionFromNfc = false
         isServiceRunning = false
         recordedPoints.clear()
         TrackingBus.clearRoutePoints()
@@ -864,6 +876,7 @@ class TrackingService : Service() {
         const val ACTION_REFRESH_LOCALE = "com.kinetik.app.ACTION_REFRESH_LOCALE"
         const val ACTION_REFRESH_SETTINGS = "com.kinetik.app.ACTION_REFRESH_SETTINGS"
         const val EXTRA_CUSTOM_TITLE = "com.kinetik.app.extra.CUSTOM_TITLE"
+        const val EXTRA_FROM_NFC = "com.kinetik.app.extra.FROM_NFC"
         const val RECOVERY_FILE_NAME = "active_trip.tmp"
 
         private const val CHANNEL_ID = "kinetik_recording"
@@ -877,10 +890,18 @@ class TrackingService : Service() {
         private const val STATIONARY_POINT_DEDUP_MS = 15_000L
         private const val MAX_LOCATION_AGE_NANOS = 10_000_000_000L
 
-        fun sendAction(context: Context, action: String, customTitle: String? = null) {
+        fun sendAction(
+            context: Context,
+            action: String,
+            customTitle: String? = null,
+            fromNfc: Boolean = false
+        ) {
             val intent = Intent(context, TrackingService::class.java).setAction(action)
             if (!customTitle.isNullOrBlank()) {
                 intent.putExtra(EXTRA_CUSTOM_TITLE, customTitle)
+            }
+            if (fromNfc) {
+                intent.putExtra(EXTRA_FROM_NFC, true)
             }
             if (action == ACTION_START) {
                 ContextCompat.startForegroundService(context, intent)
@@ -925,7 +946,7 @@ class TrackingService : Service() {
                 val title = context.getString(R.string.default_trip_title, dateStr)
                 val startBatt = prefs.activeSessionBatteryStartPct.takeIf { it in 0..100 }
                 val endBatt = BatteryTelemetry.readBatteryPercent(context)
-                TripRepository(context).saveFinishedTrip(
+                val savedId = TripRepository(context).saveFinishedTrip(
                     points = points,
                     startedAtMs = startMs,
                     endedAtMs = endMs,
@@ -938,11 +959,15 @@ class TrackingService : Service() {
                     batteryStartPct = startBatt,
                     batteryEndPct = endBatt
                 )
+                if (savedId > 0L && prefs.activeSessionFromNfc && prefs.nfcAutoSaveEnabled) {
+                    TripRepository(context).setFlightReport(savedId, true)
+                }
             }
             file.delete()
             prefs.activeSessionRecording = false
             prefs.activeSessionStartedAtMs = 0L
             prefs.activeSessionBatteryStartPct = -1
+            prefs.activeSessionFromNfc = false
         }
 
         fun formatDistance(meters: Double): String {

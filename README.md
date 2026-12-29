@@ -2,7 +2,11 @@
 
 Bisiklet ve yürüyüş için optimize edilmiş, saf native Android (Kotlin) GPS hız göstergesi ve rota kaydedici.
 
-## Özellikler / Features (v1.4.0)
+## Özellikler / Features (v1.4.1)
+- **NFC Tetikleyici & Yerleşik Kart Yazdırıcı (Menü → NFC TETİKLEYİCİ):**
+  - **Ekransız Arka Plan Başlat / Bitir:** `NfcTriggerActivity` (`Theme.Translucent.NoTitleBar`, `excludeFromRecents`, `noHistory`) arayüz açmadan doğrudan arka plan GPS kaydını başlatır (`ACTION_START`) ve ikinci okutmada durdurur (`ACTION_STOP`). `3.5 sn` debounce korumasıyla çift okutmayı engeller.
+  - **Yerleşik NFC Kart Yazdırıcı:** Harici uygulama (NFC Tools vb.) gerekmeden `enableReaderMode()` ile sıfır (`NdefFormatable`) veya kullanılmış (`Ndef`) kartlara `kinetik://nfc/toggle` URI + `com.kinetik.app` AAR kaydı yazar. Kartı asla kilitlemez; salt okunur / yetersiz kapasite / desteklenmeyen kart durumlarını Türkçe bildirir.
+  - **Ayarlar & Otomatik Kayıt:** **NFC modu** anahtarı ve altında **Bütün NFC kayıtlarını otomatik kaydet** alt seçeneği (açıkken NFC kayıtları otomatik olarak kalıcı **Flight Reports**'a kaydedilir, süreç kurtarma dahil).
 - **SPICY v2 · GPS Art Eklentisi (Menü → SPICY):**
   - **Tasarım Stüdyosu:** Serbest el çizimi (Geri Al / Temizle) veya tek çizgili vektör fontla yazı girişi (`Ç, Ğ, İ, Ö, Ş, Ü`, rakamlar ve `<3` kalp desteği) + şekil karmaşıklığına göre minimum ölçek önerisi.
   - **HMM / Viterbi Sokak Oturtma Motoru:** Yalnızca kavşaklara değil bölünmüş yol parçalarına (`35 m` kenar alt bölümleme) oturtma; her köşe-koruyucu örnek için `K=5` aday düğüm, sokak yön/açı uyumu cezası, U-dönüşü ve sapma cezaları, `75 m`'ye kadar çıkmaz sokak (lollipop) budama ve Overpass 15 dk bellek önbelleği.
