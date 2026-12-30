@@ -48,6 +48,19 @@
     <string name="btn_fixing_route">RECONSTRUCTING ROUTE…</string>
     <string name="route_fixed_msg">Reconstructed %d signal gap(s) on road</string>
     <string name="route_fix_failed_msg">Could not reconstruct route. Check internet connection.</string>
+    <string name="btn_export_gpx">EXPORT GPX · STRAVA</string>
+    <string name="gpx_dialog_title">Export GPX for Strava</string>
+    <string name="gpx_type_cycling">Cycling</string>
+    <string name="gpx_type_running">Running</string>
+    <string name="gpx_type_walking">Walking</string>
+    <string name="gpx_type_hiking">Hiking</string>
+    <string name="gpx_action_share">Share</string>
+    <string name="gpx_action_download">Save File</string>
+    <string name="gpx_chooser_title">Share GPX (Strava / …)</string>
+    <string name="gpx_saved_msg">GPX saved: %s</string>
+    <string name="gpx_too_short_msg">Need at least 2 valid GPS points to export GPX.</string>
+    <string name="gpx_export_failed_msg">GPX export failed: %s</string>
+    <string name="gpx_no_share_app_msg">No app available to share this GPX file.</string>
 
     <!-- Drawer Sections -->
     <string name="section_usage_mode">USAGE MODE</string>

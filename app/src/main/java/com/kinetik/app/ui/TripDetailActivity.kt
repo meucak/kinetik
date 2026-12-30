@@ -14,6 +14,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.kinetik.app.R
 import com.kinetik.app.data.AppPrefs
+import com.kinetik.app.data.GpxActivityType
+import com.kinetik.app.data.GpxExporter
+import com.kinetik.app.data.GpxShareHelper
 import com.kinetik.app.data.TripDetail
 import com.kinetik.app.data.TripRepository
 import com.kinetik.app.tracking.BatteryTelemetry
@@ -46,6 +49,7 @@ class TripDetailActivity : AppCompatActivity() {
     private lateinit var tvDetailBattery: TextView
     private lateinit var btnToggleSpeeds: Button
     private lateinit var btnFixRoute: Button
+    private lateinit var btnExportGpx: Button
     private lateinit var btnFlightReport: Button
     private lateinit var btnDeleteTrip: Button
 
@@ -54,6 +58,7 @@ class TripDetailActivity : AppCompatActivity() {
     private var speedBadgeOverlay: SpeedBadgeOverlay? = null
     private var showSpeeds = false
     private var isFixingRoute = false
+    private var isExportingGpx = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,6 +95,7 @@ class TripDetailActivity : AppCompatActivity() {
         tvDetailBattery = findViewById(R.id.tvDetailBattery)
         btnToggleSpeeds = findViewById(R.id.btnToggleSpeeds)
         btnFixRoute = findViewById(R.id.btnFixRoute)
+        btnExportGpx = findViewById(R.id.btnExportGpx)
         btnFlightReport = findViewById(R.id.btnFlightReport)
         btnDeleteTrip = findViewById(R.id.btnDeleteTrip)
 
@@ -104,6 +110,12 @@ class TripDetailActivity : AppCompatActivity() {
             val current = detail ?: return@setOnClickListener
             if (isFixingRoute) return@setOnClickListener
             fixRouteGaps(current)
+        }
+
+        btnExportGpx.setOnClickListener {
+            val current = detail ?: return@setOnClickListener
+            if (isExportingGpx) return@setOnClickListener
+            showGpxExportDialog(current)
         }
 
         btnFlightReport.setOnClickListener {
@@ -167,6 +179,7 @@ class TripDetailActivity : AppCompatActivity() {
             layoutDetailBattery.visibility = View.GONE
         }
 
+        btnExportGpx.isEnabled = loaded.points.size >= 2 && !isExportingGpx
         updateFlightReportButton(s.isSaved)
         updateFixRouteButton(loaded)
         renderPolylineAndBounds(loaded)
@@ -329,6 +342,91 @@ class TripDetailActivity : AppCompatActivity() {
             btnToggleSpeeds.isSelected = false
         }
         mapView.invalidate()
+    }
+
+    private fun showGpxExportDialog(current: TripDetail) {
+        val types = GpxActivityType.entries
+        val labels = arrayOf(
+            getString(R.string.gpx_type_cycling),
+            getString(R.string.gpx_type_running),
+            getString(R.string.gpx_type_walking),
+            getString(R.string.gpx_type_hiking)
+        )
+        var selectedIndex = types.indexOf(prefs.gpxActivityType).coerceAtLeast(0)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.gpx_dialog_title)
+            .setSingleChoiceItems(labels, selectedIndex) { _, which ->
+                selectedIndex = which
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.gpx_action_download) { _, _ ->
+                val chosen = types[selectedIndex]
+                prefs.gpxActivityType = chosen
+                exportGpx(current, chosen, share = false)
+            }
+            .setPositiveButton(R.string.gpx_action_share) { _, _ ->
+                val chosen = types[selectedIndex]
+                prefs.gpxActivityType = chosen
+                exportGpx(current, chosen, share = true)
+            }
+            .show()
+    }
+
+    private fun exportGpx(current: TripDetail, activityType: GpxActivityType, share: Boolean) {
+        isExportingGpx = true
+        btnExportGpx.isEnabled = false
+        val appCtx = applicationContext
+        Thread {
+            val result = runCatching {
+                val gpx = GpxExporter.toGpx(current, activityType)
+                    ?: return@runCatching null to null
+                val fileName = GpxExporter.buildFileName(current.summary)
+                if (share) {
+                    val file = GpxShareHelper.writeCacheExport(appCtx, fileName, gpx)
+                    file to fileName
+                } else {
+                    val savedPath = GpxShareHelper.saveToDownloads(appCtx, fileName, gpx)
+                    null to savedPath
+                }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                isExportingGpx = false
+                btnExportGpx.isEnabled = (detail?.points?.size ?: 0) >= 2
+
+                result.onFailure { err ->
+                    val msg = err.localizedMessage ?: err.javaClass.simpleName
+                    Toast.makeText(
+                        this,
+                        getString(R.string.gpx_export_failed_msg, msg),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }.onSuccess { (file, label) ->
+                    if (label == null) {
+                        Toast.makeText(this, R.string.gpx_too_short_msg, Toast.LENGTH_SHORT).show()
+                        return@onSuccess
+                    }
+                    if (share && file != null) {
+                        val intent = GpxShareHelper.buildShareIntent(
+                            context = this,
+                            file = file,
+                            chooserTitle = getString(R.string.gpx_chooser_title),
+                            shareSubject = current.summary.title
+                        )
+                        runCatching { startActivity(intent) }.onFailure {
+                            Toast.makeText(this, R.string.gpx_no_share_app_msg, Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.gpx_saved_msg, label),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun promptSaveFlightReport(current: TripDetail) {

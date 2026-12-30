@@ -100,6 +100,10 @@ class AppPrefs(context: Context) {
         get() = prefs.getLong(KEY_LAST_NFC_TRIGGER_MS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_NFC_TRIGGER_MS, value).apply()
 
+    var gpxActivityType: GpxActivityType
+        get() = GpxActivityType.fromKey(prefs.getString(KEY_GPX_ACTIVITY_TYPE, GpxActivityType.CYCLING.key))
+        set(value) = prefs.edit().putString(KEY_GPX_ACTIVITY_TYPE, value.key).apply()
+
     companion object {
         private const val KEY_SEGMENT_MODE = "segment_mode"
         private const val KEY_AUTO_PAUSE = "auto_pause"
@@ -124,5 +128,6 @@ class AppPrefs(context: Context) {
         private const val KEY_NFC_AUTO_SAVE_ENABLED = "nfc_auto_save_enabled"
         private const val KEY_ACTIVE_SESSION_FROM_NFC = "active_session_from_nfc"
         private const val KEY_LAST_NFC_TRIGGER_MS = "last_nfc_trigger_ms"
+        private const val KEY_GPX_ACTIVITY_TYPE = "gpx_activity_type"
     }
 }

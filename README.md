@@ -2,7 +2,10 @@
 
 Bisiklet ve yürüyüş için optimize edilmiş, saf native Android (Kotlin) GPS hız göstergesi ve rota kaydedici.
 
-## Özellikler / Features (v1.4.1)
+## Özellikler / Features (v1.4.2)
+- **Strava Uyumlu GPX 1.1 Dışa Aktarma (Yolculuk Detayı → GPX DIŞA AKTAR · STRAVA):**
+  - **Rakımsız GPX 1.1 + Boşluk Bölme:** `<ele>` etiketi olmadan UTC ISO-8601 `<time>` ve `Locale.US` noktalı koordinatlarla standart GPX 1.1 üretir; sinyal boşluklarında ve SPICY *Duraklat-Atla* geçişlerinde `<trkseg>` bölerek Strava'da sahte düz çizgi oluşmasını engeller.
+  - **Aktivite Tipi & Paylaş / Kaydet:** `Bisiklet`, `Koşu`, `Yürüyüş` ve `Doğa Yürüyüşü` tipi seçimi (`AppPrefs` içinde hatırlanır), `FileProvider` ile paylaşım menüsü (`ACTION_SEND`) ve `Downloads/Kinetik/` altına doğrudan kayıt (`MediaStore`).
 - **NFC Tetikleyici & Yerleşik Kart Yazdırıcı (Menü → NFC TETİKLEYİCİ):**
   - **Ekransız Arka Plan Başlat / Bitir:** `NfcTriggerActivity` (`Theme.Translucent.NoTitleBar`, `excludeFromRecents`, `noHistory`) arayüz açmadan doğrudan arka plan GPS kaydını başlatır (`ACTION_START`) ve ikinci okutmada durdurur (`ACTION_STOP`). `3.5 sn` debounce korumasıyla çift okutmayı engeller.
   - **Yerleşik NFC Kart Yazdırıcı:** Harici uygulama (NFC Tools vb.) gerekmeden `enableReaderMode()` ile sıfır (`NdefFormatable`) veya kullanılmış (`Ndef`) kartlara `kinetik://nfc/toggle` URI + `com.kinetik.app` AAR kaydı yazar. Kartı asla kilitlemez; salt okunur / yetersiz kapasite / desteklenmeyen kart durumlarını Türkçe bildirir.
